@@ -7,7 +7,20 @@ enum FairPlayDecryptor {
     }
 
     static func containerURL() -> URL? {
-        firstWritableGroup()
+        if let group = firstWritableGroup() { return group }
+        return sandboxWorkRoot()
+    }
+
+    // Fallback when the signing profile grants no App Group: work inside the
+    // app's own sandbox (Documents/FPWork) instead of an app-group container.
+    private static func sandboxWorkRoot() -> URL? {
+        let manager = FileManager.default
+        guard let documents = manager.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
+        let root = documents.appendingPathComponent("FPWork", isDirectory: true)
+        let probe = root.appendingPathComponent(".fp-probe-\(UUID().uuidString)", isDirectory: true)
+        guard (try? manager.createDirectory(at: probe, withIntermediateDirectories: true)) != nil else { return nil }
+        try? manager.removeItem(at: probe)
+        return root
     }
 
     private static func firstWritableGroup() -> URL? {
@@ -120,7 +133,7 @@ enum FairPlayDecryptor {
         }
 
         emit(.phase("EXTRACT"))
-        emit(.line("root    \(groupRoot.path)  [app-group]", .info))
+        emit(.line("root    \(groupRoot.path)  [work-root]", .info))
         let groupReport = AppGroupDiagnostics.inspect()
         emit(.line("app-group: \(groupReport.facts.replacingOccurrences(of: "\n", with: " | "))", groupReport.isUsable ? .detail : .warning))
         emit(.line("source  \(ipaURL.lastPathComponent)  \(formatBytes(sourceSize))", .info))
