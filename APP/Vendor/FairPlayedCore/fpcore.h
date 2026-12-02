@@ -27,6 +27,7 @@ typedef struct {
     int      mode;
     bool     addsigs;
     int      sig_errno;
+    const char *sig_stage;
     int      mmap_errno;
     int      mremap_ret, mremap_errno;
     uint64_t pages_total, pages_ok;
