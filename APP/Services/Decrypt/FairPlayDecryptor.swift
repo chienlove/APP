@@ -127,9 +127,8 @@ enum FairPlayDecryptor {
 
         let canExec = fp_exec_memory_available() == 1
         emit(.line("exec-memory (dynamic-codesigning): \(canExec ? "yes" : "NO")", canExec ? .info : .warning))
-        guard canExec else {
-            emit(.line("abort: 当前签名缺少 dynamic-codesigning，内核不会解密任何页面", .failure))
-            throw DecryptError.noEntitlement
+        if !canExec {
+            emit(.line("note: anonymous exec-memory unavailable; decryption uses mremap_encrypted on file pages, continuing", .warning))
         }
 
         emit(.phase("EXTRACT"))
@@ -364,9 +363,6 @@ enum FairPlayDecryptor {
             return hasEntitlement ? "" : "dc_reason_entitlement".localized
         }
         let lower = raw.lowercased()
-        if !hasEntitlement {
-            return "dc_reason_entitlement".localized
-        }
         if lower.contains("errno 1 ") || lower.contains("operation not permitted") {
             return "dc_reason_ticket".localized
         }
