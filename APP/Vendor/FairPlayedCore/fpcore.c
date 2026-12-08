@@ -276,20 +276,50 @@ int fp_attempt(const char *path, const fp_slice_t *s, int mode, bool addsigs, ui
         res->sig_file_start = s->slice_off;
         res->sig_blob_off = s->cs_off;
         res->sig_blob_size = s->cs_size;
+        uint32_t hdr[3] = {0, 0, 0};
+        if (pread_full(fd, hdr, sizeof hdr, (off_t)(s->slice_off + s->cs_off))) {
+            res->sig_blob_magic = OSSwapBigToHostInt32(hdr[0]);
+            res->sig_blob_len = OSSwapBigToHostInt32(hdr[1]);
+            res->sig_blob_count = OSSwapBigToHostInt32(hdr[2]);
+        }
+        /* F_ADDFILESIGS/F_ADDFILESIGS_RETURN: fs_blob_start is the file offset
+           of the signature blob within the slice (kernel reads at
+           fs_file_start + fs_blob_start), as dyld passes it.
+           F_ADDSIGS: fs_blob_start is a user memory pointer (kernel copyin). */
+        res->sig_cmd = F_ADDFILESIGS_RETURN;
+        res->sig_errno97 = res->sig_errno61 = res->sig_errno59 = -1;
         fsignatures_t fs = { .fs_file_start = (off_t)s->slice_off,
                              .fs_blob_start = (void *)(uintptr_t)s->cs_off,
                              .fs_blob_size = s->cs_size };
-        res->sig_cmd = F_ADDFILESIGS_RETURN;
-        if (fcntl(fd, F_ADDFILESIGS_RETURN, &fs) == -1) {
-            res->sig_errno = errno;
+        if (fcntl(fd, F_ADDFILESIGS_RETURN, &fs) == 0) {
+            res->sig_errno97 = 0;
+        } else {
+            res->sig_errno97 = errno;
             fsignatures_t fs2 = { .fs_file_start = (off_t)s->slice_off,
                                   .fs_blob_start = (void *)(uintptr_t)s->cs_off,
                                   .fs_blob_size = s->cs_size };
             if (fcntl(fd, F_ADDFILESIGS, &fs2) == 0) {
-                res->sig_errno = 0;
+                res->sig_errno61 = 0;
                 res->sig_cmd = F_ADDFILESIGS;
+            } else {
+                res->sig_errno61 = errno;
+                uint8_t *blob = malloc(s->cs_size);
+                if (blob && pread_full(fd, blob, s->cs_size, (off_t)(s->slice_off + s->cs_off))) {
+                    fsignatures_t fs3 = { .fs_file_start = (off_t)s->slice_off,
+                                          .fs_blob_start = blob,
+                                          .fs_blob_size = s->cs_size };
+                    if (fcntl(fd, F_ADDSIGS, &fs3) == 0) {
+                        res->sig_errno59 = 0;
+                        res->sig_cmd = F_ADDSIGS;
+                    } else {
+                        res->sig_errno59 = errno;
+                    }
+                }
+                free(blob);
             }
         }
+        res->sig_errno = (res->sig_errno97 == 0 || res->sig_errno61 == 0 || res->sig_errno59 == 0)
+                             ? 0 : res->sig_errno97;
     }
 
     uint64_t map_len = ((uint64_t)s->cryptoff + s->cryptsize + pg - 1) & ~(pg - 1);
@@ -361,11 +391,14 @@ void fp_attempt_describe(const fp_attempt_t *a, char *buf, size_t len) {
         snprintf(pages, sizeof pages, "n/a");
         snprintf(firstfail, sizeof firstfail, "n/a");
     }
-    char sigbuf[160];
+    char sigbuf[320];
     if (a->addsigs) {
-        snprintf(sigbuf, sizeof sigbuf, "%s(errno %d cmd %d file_start=0x%llx blob_off=0x%x blob_size=0x%x)",
+        snprintf(sigbuf, sizeof sigbuf,
+                 "%s(errno %d cmd %d e97=%d e61=%d e59=%d file_start=0x%llx blob_off=0x%x blob_size=0x%x magic=0x%08x blob_len=0x%x count=%u)",
                  a->sig_errno ? strerror(a->sig_errno) : "ok", a->sig_errno, a->sig_cmd,
-                 (unsigned long long)a->sig_file_start, a->sig_blob_off, a->sig_blob_size);
+                 a->sig_errno97, a->sig_errno61, a->sig_errno59,
+                 (unsigned long long)a->sig_file_start, a->sig_blob_off, a->sig_blob_size,
+                 a->sig_blob_magic, a->sig_blob_len, a->sig_blob_count);
     } else {
         snprintf(sigbuf, sizeof sigbuf, "-");
     }
@@ -399,7 +432,7 @@ int fp_probe_file(const char *path, const int *modes, int nmodes, fp_log_t log, 
         if (!s->has_enc || s->cryptid == 0) continue;
         for (int m = 0; m < nmodes; m++) {
             for (int sig = 0; sig < 2; sig++) {
-                fp_attempt_t a; char d[512];
+                fp_attempt_t a; char d[768];
                 fp_attempt(path, s, modes[m], sig, NULL, &a);
                 fp_attempt_describe(&a, d, sizeof d);
                 bool ok = attempt_looks_decrypted(&a);
@@ -478,7 +511,7 @@ int fp_decrypt_file(const char *in_path, const char *out_path, fp_log_t log,
         bool cancelled = false;
         for (size_t k = 0; k < sizeof order / sizeof order[0] && !done; k++) {
             if (should_cancel && should_cancel(ctx)) { cancelled = true; break; }
-            fp_attempt_t a; char d[512];
+            fp_attempt_t a; char d[768];
             fp_attempt(in_path, s, order[k][0], order[k][1], dec, &a);
             fp_attempt_describe(&a, d, sizeof d);
             done = attempt_looks_decrypted(&a);
