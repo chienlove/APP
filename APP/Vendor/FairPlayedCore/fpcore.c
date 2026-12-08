@@ -261,7 +261,7 @@ int fp_parse(const char *path, fp_slice_t *slices, int max, int *count, char *er
 
 int fp_attempt(const char *path, const fp_slice_t *s, int mode, bool addsigs, uint8_t *out, fp_attempt_t *res) {
     memset(res, 0, sizeof *res);
-    res->mode = mode; res->addsigs = addsigs; res->sig_stage = "ok"; res->mremap_ret = -1;
+    res->mode = mode; res->addsigs = addsigs; res->mremap_ret = -1;
     double t0 = now_ms();
     const uint64_t pg = (uint64_t)getpagesize();
     if (!s->has_enc || s->cryptsize == 0) return -1;
@@ -277,13 +277,13 @@ int fp_attempt(const char *path, const fp_slice_t *s, int mode, bool addsigs, ui
         void *sig = malloc(sig_len);
         if (sig && pread(fd, sig, sig_len, (off_t)(s->slice_off + s->cs_off)) == (ssize_t)sig_len) {
             fsignatures_t fs = { .fs_file_start = (off_t)s->slice_off, .fs_blob_start = sig, .fs_blob_size = s->cs_size };
-            if (fcntl(fd, F_ADDFILESIGS_RETURN, &fs) == -1) { res->sig_errno = errno; res->sig_stage = "fcntl"; }
-            free(sig);
+            if (fcntl(fd, F_ADDFILESIGS_RETURN, &fs) == -1) res->sig_errno = errno;
         } else {
-            res->sig_errno = sig ? errno : ENOMEM; res->sig_stage = "read"; free(sig);
+            res->sig_errno = sig ? errno : ENOMEM;
         }
+        free(sig);
     }
- else if (addsigs) { res->sig_errno = -1; res->sig_stage = "missing"; }
+
     uint64_t map_len = ((uint64_t)s->cryptoff + s->cryptsize + pg - 1) & ~(pg - 1);
     int prot = PROT_READ | (mode == FP_MODE_RX_CID1 ? PROT_EXEC : 0);
     uint8_t *base = mmap(NULL, map_len, prot, MAP_PRIVATE, fd, (off_t)s->slice_off);
@@ -343,7 +343,7 @@ int fp_attempt(const char *path, const fp_slice_t *s, int mode, bool addsigs, ui
 
 void fp_attempt_describe(const fp_attempt_t *a, char *buf, size_t len) {
     char pages[48];
-    char firstfail[48]; char sig_text[128]; if (!a->addsigs) snprintf(sig_text, sizeof sig_text, "-"); else if (a->sig_errno == -1) snprintf(sig_text, sizeof sig_text, "missing"); else if (a->sig_errno) snprintf(sig_text, sizeof sig_text, "%s:%s", a->sig_stage ? a->sig_stage : "?", strerror(a->sig_errno)); else snprintf(sig_text, sizeof sig_text, "ok");
+    char firstfail[48];
     if (a->pages_total) {
         snprintf(pages, sizeof pages, "%llu/%llu",
                  (unsigned long long)a->pages_ok, (unsigned long long)a->pages_total);
@@ -357,7 +357,7 @@ void fp_attempt_describe(const fp_attempt_t *a, char *buf, size_t len) {
              "%s%s: sig=%s mmap=%s mremap=%d(errno %d %s) pages=%s firstfail=%s changed=%d "
              "code-words %u->%u entropy %.3f->%.3f (%.0f ms)",
              fp_mode_name(a->mode), a->addsigs ? "+sigs" : "",
-             sig_text,
+             a->addsigs ? (a->sig_errno ? strerror(a->sig_errno) : "ok") : "-",
              a->mmap_errno ? strerror(a->mmap_errno) : "ok",
              a->mremap_ret, a->mremap_errno, a->mremap_errno ? strerror(a->mremap_errno) : "ok",
              pages, firstfail, a->changed,
