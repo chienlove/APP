@@ -273,15 +273,23 @@ int fp_attempt(const char *path, const fp_slice_t *s, int mode, bool addsigs, ui
     if (fd < 0) { res->mmap_errno = errno; return -1; }
 
     if (addsigs && s->cs_size) {
-        size_t sig_len = (size_t)s->cs_size;
-        void *sig = malloc(sig_len);
-        if (sig && pread(fd, sig, sig_len, (off_t)(s->slice_off + s->cs_off)) == (ssize_t)sig_len) {
-            fsignatures_t fs = { .fs_file_start = (off_t)s->slice_off, .fs_blob_start = sig, .fs_blob_size = s->cs_size };
-            if (fcntl(fd, F_ADDFILESIGS_RETURN, &fs) == -1) res->sig_errno = errno;
-        } else {
-            res->sig_errno = sig ? errno : ENOMEM;
+        res->sig_file_start = s->slice_off;
+        res->sig_blob_off = s->cs_off;
+        res->sig_blob_size = s->cs_size;
+        fsignatures_t fs = { .fs_file_start = (off_t)s->slice_off,
+                             .fs_blob_start = (void *)(uintptr_t)s->cs_off,
+                             .fs_blob_size = s->cs_size };
+        res->sig_cmd = F_ADDFILESIGS_RETURN;
+        if (fcntl(fd, F_ADDFILESIGS_RETURN, &fs) == -1) {
+            res->sig_errno = errno;
+            fsignatures_t fs2 = { .fs_file_start = (off_t)s->slice_off,
+                                  .fs_blob_start = (void *)(uintptr_t)s->cs_off,
+                                  .fs_blob_size = s->cs_size };
+            if (fcntl(fd, F_ADDFILESIGS, &fs2) == 0) {
+                res->sig_errno = 0;
+                res->sig_cmd = F_ADDFILESIGS;
+            }
         }
-        free(sig);
     }
 
     uint64_t map_len = ((uint64_t)s->cryptoff + s->cryptsize + pg - 1) & ~(pg - 1);
@@ -353,11 +361,19 @@ void fp_attempt_describe(const fp_attempt_t *a, char *buf, size_t len) {
         snprintf(pages, sizeof pages, "n/a");
         snprintf(firstfail, sizeof firstfail, "n/a");
     }
+    char sigbuf[160];
+    if (a->addsigs) {
+        snprintf(sigbuf, sizeof sigbuf, "%s(errno %d cmd %d file_start=0x%llx blob_off=0x%x blob_size=0x%x)",
+                 a->sig_errno ? strerror(a->sig_errno) : "ok", a->sig_errno, a->sig_cmd,
+                 (unsigned long long)a->sig_file_start, a->sig_blob_off, a->sig_blob_size);
+    } else {
+        snprintf(sigbuf, sizeof sigbuf, "-");
+    }
     snprintf(buf, len,
              "%s%s: sig=%s mmap=%s mremap=%d(errno %d %s) pages=%s firstfail=%s changed=%d "
              "code-words %u->%u entropy %.3f->%.3f (%.0f ms)",
              fp_mode_name(a->mode), a->addsigs ? "+sigs" : "",
-             a->addsigs ? (a->sig_errno ? strerror(a->sig_errno) : "ok") : "-",
+             sigbuf,
              a->mmap_errno ? strerror(a->mmap_errno) : "ok",
              a->mremap_ret, a->mremap_errno, a->mremap_errno ? strerror(a->mremap_errno) : "ok",
              pages, firstfail, a->changed,
