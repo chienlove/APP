@@ -27,6 +27,9 @@ typedef struct {
     int      mode;
     bool     addsigs;
     int      sig_errno;
+    int      sig_cmd;
+    uint64_t sig_file_start;
+    uint32_t sig_blob_off, sig_blob_size;
     const char *sig_stage;
     int      mmap_errno;
     int      mremap_ret, mremap_errno;
