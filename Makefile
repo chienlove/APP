@@ -11,6 +11,7 @@ ipa:
 	@/bin/zsh -o pipefail -c 'xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath build $(RESOLVE_FLAGS) CODE_SIGNING_ALLOWED=NO OTHER_SWIFT_FLAGS="\$$(inherited) -disable-sandbox" 2>&1 | tee /tmp/app_build.log'
 	mkdir -p build/Payload
 	rsync -a --delete build/Build/Products/Release-iphoneos/APP.app/ build/Payload/APP.app/
+	@if [ -d EmbeddedPayload ]; then mkdir -p build/Payload/APP.app/EmbeddedPayload && rsync -a EmbeddedPayload/ build/Payload/APP.app/EmbeddedPayload/ && echo "embedded payload copied"; fi
 	cd build && rm -f APP.ipa.tmp && zip -qry APP.ipa.tmp Payload && mv APP.ipa.tmp APP.ipa
 	mv build/APP.ipa ./
 

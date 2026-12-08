@@ -200,7 +200,20 @@ final class DecryptInboxStore: ObservableObject {
         let urls = contents.filter { $0.pathExtension.lowercased() == "ipa" }
         let paths = Set(urls.map { $0.standardizedFileURL.path })
 
-        jobs.removeAll { !paths.contains($0.url.standardizedFileURL.path) }
+        jobs.removeAll {
+            !paths.contains($0.url.standardizedFileURL.path)
+                && !$0.url.path.contains("/EmbeddedPayload/")
+        }
+        if let embedded = FairPlayDecryptor.embeddedPayloadURL(),
+           !jobs.contains(where: { $0.url.standardizedFileURL.path == embedded.standardizedFileURL.path }) {
+            let job = DecryptJob(
+                url: embedded,
+                size: 0,
+                metadata: IPAMetadata(appName: embedded.lastPathComponent, bundleIdentifier: "", version: "", iconPNG: nil),
+                createdAt: Date.distantPast
+            )
+            jobs.append(job)
+        }
 
         var added: [DecryptJob] = []
         for url in urls where !jobs.contains(where: { $0.url.standardizedFileURL.path == url.standardizedFileURL.path }) {

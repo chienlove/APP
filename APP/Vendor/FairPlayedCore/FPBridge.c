@@ -193,6 +193,77 @@ int fp_count_targets(const char *appDir, int64_t *bytes) {
     return count;
 }
 
+
+int fp_decrypt_tree_to(const char *srcDir, const char *dstDir,
+                    fp_progress_cb cb,
+                    fp_line_cb line,
+                    fp_cancel_cb shouldCancel,
+                    void *ctx,
+                    int *failed,
+                    int *skipped,
+                    char *err,
+                    int errlen) {
+    if (failed) *failed = 0;
+    if (skipped) *skipped = 0;
+    if (!srcDir || !dstDir) {
+        if (err && errlen > 0) snprintf(err, (size_t)errlen, "missing dir");
+        return -1;
+    }
+    fp_tree_ctx_t tree = { cb, line, shouldCancel, ctx };
+    char *paths[2] = { (char *)srcDir, NULL };
+    FTS *fts = fts_open(paths, FTS_PHYSICAL | FTS_NOCHDIR, NULL);
+    if (!fts) {
+        if (err && errlen > 0) snprintf(err, (size_t)errlen, "fts_open: %s", strerror(errno));
+        return -1;
+    }
+    size_t baseLen = strlen(srcDir);
+    int done = 0, fail = 0, skip = 0;
+    FTSENT *entry;
+    while ((entry = fts_read(fts)) != NULL) {
+        if (shouldCancel && shouldCancel(ctx)) { done = -2; break; }
+        if (skip_subtree(fts, entry)) continue;
+        if (entry->fts_info != FTS_F) continue;
+        if (!fp_is_macho(entry->fts_path)) continue;
+        const char *rel = entry->fts_path + baseLen;
+        while (*rel == '/') rel++;
+        int64_t size = entry->fts_statp ? (int64_t)entry->fts_statp->st_size : 0;
+        if (line) line(ctx, rel);
+        char dst[PATH_MAX];
+        int n = snprintf(dst, sizeof dst, "%s/%s", dstDir, rel);
+        if (n <= 0 || (size_t)n >= sizeof dst) {
+            fail++;
+            if (cb) cb(ctx, rel, -1, size);
+            continue;
+        }
+        char tmp[PATH_MAX];
+        n = snprintf(tmp, sizeof tmp, "%s.fpdec", dst);
+        if (n <= 0 || (size_t)n >= sizeof tmp) {
+            fail++;
+            if (cb) cb(ctx, rel, -1, size);
+            continue;
+        }
+        int r = fp_decrypt_file(entry->fts_path, tmp, tree_log, tree_cancel, &tree);
+        if (r == 0) {
+            if (rename(tmp, dst) == 0) done++;
+            else { unlink(tmp); fail++; if (cb) cb(ctx, rel, -1, size); continue; }
+            if (cb) cb(ctx, rel, 0, size);
+        } else if (r == -2) {
+            unlink(tmp);
+            done = -2;
+            break;
+        } else {
+            unlink(tmp);
+            if (r == 1) { skip++; if (cb) cb(ctx, rel, 1, size); }
+            else { fail++; if (cb) cb(ctx, rel, -1, size); }
+        }
+    }
+    fts_close(fts);
+    if (failed) *failed = fail;
+    if (skipped) *skipped = skip;
+    if (done == -2) return -2;
+    return done;
+}
+
 int fp_decrypt_tree(const char *appDir,
                     fp_progress_cb cb,
                     fp_line_cb line,

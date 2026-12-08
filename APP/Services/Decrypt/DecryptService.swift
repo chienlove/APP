@@ -206,7 +206,14 @@ enum DecryptService {
 
         do {
             let outcome = try await Task.detached(priority: .userInitiated) {
-                try FairPlayDecryptor.decrypt(
+                if path.contains("/EmbeddedPayload/") {
+                    return try FairPlayDecryptor.decryptEmbedded(
+                        embeddedDir: URL(fileURLWithPath: path),
+                        cancelToken: cancelToken,
+                        onEvent: onEvent
+                    )
+                }
+                return try FairPlayDecryptor.decrypt(
                     ipaURL: URL(fileURLWithPath: path),
                     cancelToken: cancelToken,
                     onEvent: onEvent

@@ -49,6 +49,15 @@ int fp_count_targets(const char *appDir, int64_t *bytes);
 
 int fp_exec_memory_available(void);
 
+int fp_decrypt_tree_to(const char *srcDir, const char *dstDir,
+                    fp_progress_cb cb,
+                    fp_line_cb line,
+                    fp_cancel_cb shouldCancel,
+                    void *ctx,
+                    int *failed,
+                    int *skipped,
+                    char *err,
+                    int errlen);
 int fp_decrypt_tree(const char *appDir,
                     fp_progress_cb cb,
                     fp_line_cb line,

@@ -341,6 +341,156 @@ enum FairPlayDecryptor {
         )
     }
 
+
+    static func embeddedPayloadURL() -> URL? {
+        guard let root = Bundle.main.resourceURL?.appendingPathComponent("EmbeddedPayload", isDirectory: true),
+              let entries = try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else {
+            return nil
+        }
+        return entries.first { url in
+            (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+        }
+    }
+
+    static func decryptEmbedded(
+        embeddedDir: URL,
+        cancelToken: DecryptCancelToken? = nil,
+        onEvent: (@Sendable (DecryptEvent) -> Void)? = nil
+    ) throws -> Outcome {
+        guard let groupRoot = containerURL() else { throw DecryptError.noAppGroup }
+        Self.failureDetails.removeAll()
+        let logHandle = makeDecryptLogHandle()
+        defer { try? logHandle?.close() }
+        let emit: @Sendable (DecryptEvent) -> Void = { event in
+            appendDecryptLog(logHandle, event)
+            onEvent?(event)
+        }
+        let manager = FileManager.default
+        let started = Date()
+        let stem = embeddedDir.lastPathComponent
+        let workRoot = groupRoot.appendingPathComponent("fpwork-\(UUID().uuidString)", isDirectory: true)
+        defer { try? manager.removeItem(at: workRoot) }
+        let payloadRoot = workRoot.appendingPathComponent("Payload", isDirectory: true)
+        let appDir = payloadRoot.appendingPathComponent("\(stem).app", isDirectory: true)
+        do {
+            try manager.createDirectory(at: payloadRoot, withIntermediateDirectories: true)
+            try manager.copyItem(at: embeddedDir, to: appDir)
+        } catch {
+            emit(.line("copy embedded payload failed: \(error.localizedDescription)", .failure))
+            throw DecryptError.workDirFailed(error.localizedDescription)
+        }
+        emit(.phase("EXTRACT"))
+        emit(.line("embedded \(embeddedDir.path)  [bundle]", .info))
+        emit(.line("payload  \(stem).app", .info))
+        let documents = manager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let outDir = documents.appendingPathComponent("Decrypted", isDirectory: true)
+        try? manager.createDirectory(at: outDir, withIntermediateDirectories: true)
+        emit(.phase("SINF"))
+        let sinf = replicateSinf(appDir: appDir)
+        emit(.line("SINF replicated to \(sinf.replicated) path(s)", sinf.hasSource ? .info : .warning))
+        var totalBytes: Int64 = 0
+        let total = Int(embeddedDir.path.withCString { fp_count_targets($0, &totalBytes) })
+        emit(.phase("DECRYPT"))
+        emit(.total(total))
+        emit(.totalBytes(totalBytes))
+        emit(.line("\(total) Mach-O found  \(formatBytes(totalBytes))", .info))
+        var failedCount: Int32 = 0
+        var skippedCount: Int32 = 0
+        var errBuf = [CChar](repeating: 0, count: 1024)
+        let box = EventBox(emit, cancelToken: cancelToken)
+        box.onFailureDetail = { detail in
+            if Self.failureDetails.count < 8, !Self.failureDetails.contains(detail) {
+                Self.failureDetails.append(detail)
+            }
+        }
+        let decrypted = withExtendedLifetime(box) { () -> Int32 in
+            embeddedDir.path.withCString { src in
+                appDir.path.withCString { dst in
+                    fp_decrypt_tree_to(
+                        src, dst,
+                        { ctx, rel, status, size in
+                            guard let ctx, let rel else { return }
+                            let box = Unmanaged<EventBox>.fromOpaque(ctx).takeUnretainedValue()
+                            box.handler?(.entry(String(cString: rel), status, Int64(size)))
+                        },
+                        { ctx, line in
+                            guard let ctx, let line else { return }
+                            let box = Unmanaged<EventBox>.fromOpaque(ctx).takeUnretainedValue()
+                            let text = String(cString: line)
+                            if text.contains("mremap="), text.contains("pages=") {
+                                box.onFailureDetail?(text)
+                            }
+                            box.handler?(.line(text, .detail))
+                        },
+                        { ctx in
+                            guard let ctx else { return false }
+                            let box = Unmanaged<EventBox>.fromOpaque(ctx).takeUnretainedValue()
+                            return box.cancelToken?.isCancelled ?? false
+                        },
+                        Unmanaged.passUnretained(box).toOpaque(),
+                        &failedCount,
+                        &skippedCount,
+                        &errBuf,
+                        Int32(errBuf.count)
+                    )
+                }
+            }
+        }
+        if decrypted == -2 {
+            emit(.line("cancelled", .warning))
+            throw DecryptError.cancelled
+        }
+        guard decrypted >= 0 else {
+            let detail = String(cString: errBuf)
+            emit(.line("walk failed: \(detail)", .failure))
+            throw DecryptError.badArchive(detail.isEmpty ? "traversal failed" : detail)
+        }
+        guard decrypted > 0 else {
+            let attempts = Self.failureDetails
+            Self.failureDetails.removeAll()
+            let raw = attempts.first ?? ""
+            let detail = Self.humanReason(for: raw)
+            emit(.line("embedded payload rejected by FairPlay", .failure))
+            for line in attempts { emit(.line("  \(line)", .failure)) }
+            if !detail.isEmpty { emit(.line("  -> \(detail)", .warning)) }
+            throw DecryptError.notDecryptable(detail)
+        }
+        Self.failureDetails.removeAll()
+        emit(.phase("PACK"))
+        let suffix = failedCount > 0 ? "-PARTIAL" : "-decrypted"
+        let outURL = outDir.appendingPathComponent("\(stem)\(suffix).ipa")
+        let tempURL = outDir.appendingPathComponent("\(stem)\(suffix)-\(UUID().uuidString).ipa.tmp")
+        try? manager.removeItem(at: tempURL)
+        let packStatus = workRoot.path.withCString { src in
+            tempURL.path.withCString { dst in
+                fp_zip_pack(src, dst, &errBuf, Int32(errBuf.count))
+            }
+        }
+        guard packStatus == 0 else {
+            let detail = String(cString: errBuf)
+            try? manager.removeItem(at: tempURL)
+            emit(.line("pack failed: \(detail)", .failure))
+            throw DecryptError.zipFailed(detail)
+        }
+        try? manager.removeItem(at: outURL)
+        do {
+            try manager.moveItem(at: tempURL, to: outURL)
+        } catch {
+            try? manager.removeItem(at: tempURL)
+            throw DecryptError.zipFailed(error.localizedDescription)
+        }
+        let size = (try? manager.attributesOfItem(atPath: outURL.path)[.size] as? Int64) ?? 0
+        emit(.line("wrote \(outURL.lastPathComponent)  \(formatBytes(size))", .success))
+        emit(.phase("DONE"))
+        return Outcome(
+            decrypted: Int(decrypted),
+            plain: Int(skippedCount),
+            failed: Int(failedCount),
+            outputURL: outURL,
+            elapsed: Date().timeIntervalSince(started)
+        )
+    }
+
     private final class EventBox {
         let handler: (@Sendable (DecryptEvent) -> Void)?
         let cancelToken: DecryptCancelToken?
