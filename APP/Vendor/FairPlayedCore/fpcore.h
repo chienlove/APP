@@ -28,6 +28,8 @@ typedef struct {
     bool     addsigs;
     int      sig_errno;
     int      sig_cmd;
+    int      sig_errno97, sig_errno61, sig_errno59;
+    uint32_t sig_blob_magic, sig_blob_len, sig_blob_count;
     uint64_t sig_file_start;
     uint32_t sig_blob_off, sig_blob_size;
     const char *sig_stage;
