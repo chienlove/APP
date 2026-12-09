@@ -89,7 +89,7 @@ struct TestFlightView:View{
     @State private var downloaded:[String:String]=[:]
     var body:some View{NavigationStack{List{
         Section{Text(status).font(.footnote).foregroundStyle(.secondary)
-            Button(busy?"Đang tải…":"Tải danh sách beta"){Task{await load()}}.disabled(busy)}
+            Button(busy ? "Đang tải…" : "Tải danh sách beta"){Task{await load()}}.disabled(busy)}
         ForEach(apps){a in HStack(spacing:12){
             AsyncImage(url: URL(string: a.icon ?? ""), content: { img in img.resizable() }, placeholder: { RoundedRectangle(cornerRadius: 10).fill(.orange.opacity(0.2)) })
                 .frame(width:48,height:48).clipShape(RoundedRectangle(cornerRadius:10))
