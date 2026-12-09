@@ -55,7 +55,7 @@ struct WebView:UIViewRepresentable{
         func webView(_ w:WKWebView,didStartProvisionalNavigation n:WKNavigation!){
             obs=w.observe(\.estimatedProgress){[weak self]v,_ in DispatchQueue.main.async{self?.model.progress=v.estimatedProgress}}}
         func webView(_ w:WKWebView,decidePolicyFor a:WKNavigationAction,decisionHandler:@escaping(WKNavigationActionPolicy)->Void){
-            if let u=a.request.url,let s=u.scheme,s!="http",s!="https",s!="about"{UIApplication.shared.open(u);decisionHandler(.cancel);return}
+            if let u=a.request.url,let s=u.scheme,s != "http", s != "https", s != "about"{UIApplication.shared.open(u);decisionHandler(.cancel);return}
             decisionHandler(.allow)}}}
 
 // MARK: Sandbox API using cookies from web login
