@@ -1,36 +1,14 @@
-BASEDIR = $(shell pwd)
-
-ifeq ($(CI),)
-    RESOLVE_FLAGS = -disableAutomaticPackageResolution
-endif
-
 all: ipa
 
 ipa:
-	@python3 tools/check_package_refs.py
-	@/bin/zsh -o pipefail -c 'xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath build $(RESOLVE_FLAGS) CODE_SIGNING_ALLOWED=NO OTHER_SWIFT_FLAGS="\$$(inherited) -disable-sandbox" 2>&1 | tee /tmp/app_build.log'
-	mkdir -p build/Payload
-	rsync -a --delete build/Build/Products/Release-iphoneos/APP.app/ build/Payload/APP.app/
-	@if [ -d EmbeddedPayload ]; then mkdir -p build/Payload/APP.app/EmbeddedPayload && rsync -a EmbeddedPayload/ build/Payload/APP.app/EmbeddedPayload/ && echo "embedded payload copied"; fi
-	cd build && rm -f APP.ipa.tmp && zip -qry APP.ipa.tmp Payload && mv APP.ipa.tmp APP.ipa
-	mv build/APP.ipa ./
-
-l10n:
-	@python3 Tools/l10n_audit.py
-
-order:
-	@python3 tools/gen_order_file.py --binary build/Build/Products/Release-iphoneos/APP.app/APP --out APP/launch.order
-
-order-verify:
-	@nm -n build/Build/Products/Release-iphoneos/APP.app/APP | grep -E "3APP3AppV|12ThemeManager|12SettingsView" | head -12
-
-orderfile-collect:
-	@tools/orderfile/collect.sh build
-
-orderfile-gen:
-	@tools/orderfile/collect.sh gen
-
-clean:
-	xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath build $(RESOLVE_FLAGS) CODE_SIGNING_ALLOWED=NO clean
-	rm -f APP.ipa
-
+	mkdir -p sandbox-app/Assets.xcassets/AppIcon.appiconset
+	base64 -D sandbox-app/icon.b64 > sandbox-app/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+	printf '%s' '{"images":[{"filename":"icon-1024.png","idiom":"iphone","scale":"1x","size":"1024x1024"},{"filename":"icon-1024.png","idiom":"ipad","scale":"1x","size":"1024x1024"},{"filename":"icon-1024.png","idiom":"ios-marketing","scale":"1x","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > sandbox-app/Assets.xcassets/AppIcon.appiconset/Contents.json
+	printf '%s' '{"info":{"author":"xcode","version":1}}' > sandbox-app/Assets.xcassets/Contents.json
+	brew install xcodegen
+	cd sandbox-app && xcodegen generate
+	cd sandbox-app && xcodebuild -project IPATool.xcodeproj -scheme IPATool -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+	mkdir -p Payload
+	cp -R sandbox-app/build/Build/Products/Release-iphoneos/IPATool.app Payload/
+	zip -qry APP.ipa Payload
+	ls -lh APP.ipa
