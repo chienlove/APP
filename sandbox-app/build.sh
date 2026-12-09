@@ -1,5 +1,6 @@
 #!/bin/bash
 set -x
+set -e
 mkdir -p Payload/IPATool.app
 base64 -D sandbox-app/icon.b64 > Payload/IPATool.app/AppIcon1024.png || base64 -d sandbox-app/icon.b64 > Payload/IPATool.app/AppIcon1024.png
 cat > Payload/IPATool.app/Info.plist <<'PLIST'
@@ -25,6 +26,12 @@ cat > Payload/IPATool.app/Info.plist <<'PLIST'
 PLIST
 SDK=$(xcrun --sdk iphoneos --show-sdk-path)
 echo "SDK=$SDK"
-xcrun swiftc -parse-as-library -sdk "$SDK" -target arm64-apple-ios16.0 -O -o Payload/IPATool.app/IPATool sandbox-app/Sources/App.swift
+set +e
+xcrun swiftc -parse-as-library -sdk "$SDK" -target arm64-apple-ios16.0 -O -o Payload/IPATool.app/IPATool sandbox-app/Sources/App.swift > /tmp/swift.log 2>&1
+CODE=$?
+cat /tmp/swift.log
+grep -E 'error:' /tmp/swift.log | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+if [ $CODE -ne 0 ]; then exit $CODE; fi
+set -e
 zip -qry APP.ipa Payload
 ls -lh APP.ipa
