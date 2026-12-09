@@ -28,7 +28,7 @@ cd sandbox-app
 xcodebuild -project IPATool.xcodeproj -scheme IPATool -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > /tmp/xcode.log 2>&1
 code=$?
 grep -E 'error:|BUILD' /tmp/xcode.log | head -30
-if [ $code -ne 0 ]; then echo "::error::$(grep -m1 'error:' /tmp/xcode.log)"; exit $code; fi
+if [ $code -ne 0 ]; then grep 'error:' /tmp/xcode.log | head -10 | while IFS= read -r line; do echo "::error::$line"; done; exit $code; fi
 cd ..
 mkdir -p Payload
 cp -R sandbox-app/build/Build/Products/Release-iphoneos/IPATool.app Payload/
