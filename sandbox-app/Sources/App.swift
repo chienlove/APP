@@ -45,7 +45,7 @@ final class WebModel:ObservableObject{@Published var progress:Double=0;weak var 
 struct WebView:UIViewRepresentable{
     let url:String;let model:WebModel
     func makeCoordinator()->Coordinator{Coordinator(model:model)}
-    func makeUIView(context:Context)->WKWebView{let c=WKWebViewConfiguration();c.websiteDataStore=.default()
+    func makeUIView(context:Context)->WKWebView{let c=WKWebViewConfiguration();c.websiteDataStore = .default()
         let v=WKWebView(frame:.zero,configuration:c);v.navigationDelegate=context.coordinator
         v.allowsBackForwardNavigationGestures=true;model.webView=v
         if let u=URL(string:url){v.load(URLRequest(url:u))};return v}
