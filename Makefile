@@ -1,3 +1,6 @@
+SHELL := /bin/bash
+.SHELLFLAGS := -o pipefail -c
+
 all: ipa
 
 ipa:
@@ -7,7 +10,7 @@ ipa:
 	printf '%s' '{"info":{"author":"xcode","version":1}}' > sandbox-app/Assets.xcassets/Contents.json
 	brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
 	cd sandbox-app && xcodegen generate
-	cd sandbox-app && xcodebuild -project IPATool.xcodeproj -scheme IPATool -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+	cd sandbox-app && xcodebuild -project IPATool.xcodeproj -scheme IPATool -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee /tmp/app_build.log
 	mkdir -p Payload
 	cp -R sandbox-app/build/Build/Products/Release-iphoneos/IPATool.app Payload/
 	zip -qry APP.ipa Payload
