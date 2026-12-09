@@ -19,7 +19,7 @@ cat > Contents.json <<'JSON'
 {"filename":"icon-1024.png","idiom":"ios-marketing","scale":"1x","size":"1024x1024"}
 ],"info":{"author":"xcode","version":1}}
 JSON
-cd ../../../..
+cd ../../..
 printf '%s' '{"info":{"author":"xcode","version":1}}' > sandbox-app/Assets.xcassets/Contents.json
 curl -sL https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip -o /tmp/xcodegen.zip
 unzip -oq /tmp/xcodegen.zip -d /tmp
