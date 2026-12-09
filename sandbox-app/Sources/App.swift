@@ -23,10 +23,23 @@ struct ContentView: View {
 struct WebScreen: View {
     let title:String; let url:String
     @StateObject private var model=WebModel()
-    var body:some View{NavigationStack{ZStack(alignment:.top){WebView(url:url,model:model)
-        if model.progress<1{ProgressView(value:model.progress).tint(.orange)}}
-        .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-        .toolbar{ToolbarItem(placement:.topBarTrailing){Button{model.reload()}label:{Image(systemName:"arrow.clockwise")}}}}}}
+    var body: some View {
+        NavigationStack {
+            ZStack(alignment: .top) {
+                WebView(url: url, model: model)
+                if model.progress < 1 {
+                    ProgressView(value: model.progress).tint(.orange)
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { model.reload() } label: { Image(systemName: "arrow.clockwise") }
+                }
+            }
+        }
+    }
 }
 final class WebModel:ObservableObject{@Published var progress:Double=0;weak var webView:WKWebView?;func reload(){webView?.reload()}}
 struct WebView:UIViewRepresentable{
