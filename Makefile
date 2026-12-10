@@ -16,7 +16,7 @@ all:
 	echo "::notice::stage build"; cd upstream; \
 	version="$$(python3 scripts/ci/workflow.py get-marketing-version)"; \
 	python3 scripts/ci/workflow.py set-marketing-version "$${version}-heartbeat"; \
-	status=0; python3 scripts/ci/workflow.py build > /tmp/sidestore-build.log 2>&1 || status=$$?; tail -120 /tmp/sidestore-build.log; python3 -c "import pathlib; lines=[]; [lines.extend(pathlib.Path(p).read_text(errors='ignore').splitlines()) for p in ['/tmp/sidestore-build.log','build/logs/build.log'] if pathlib.Path(p).exists()]; hits=[x for x in lines if any(k in x.lower() for k in [': error:','build failed','fatal error','command failed'])][:20] or lines[-20:]; [print('::error::'+x.replace('%','%25').replace(chr(13),'%0D')[:500]) for x in hits]"; test $$status -eq 0; \
+	status=0; { mkdir -p build/logs; NSUnbufferedIO=YES make -B build 2>&1 | tee build/logs/build.log | xcbeautify --renderer github-actions; make fakesign | tee -a build/logs/build.log; make ipa | tee -a build/logs/build.log; } > /tmp/sidestore-build.log 2>&1 || status=$$?; tail -120 /tmp/sidestore-build.log; test $$status -eq 0 || python3 -c "import pathlib; lines=[]; [lines.extend(pathlib.Path(p).read_text(errors='ignore').splitlines()) for p in ['/tmp/sidestore-build.log','build/logs/build.log'] if pathlib.Path(p).exists()]; hits=[x for x in lines if any(k in x.lower() for k in [': error:','build failed','fatal error','command failed'])][:20] or lines[-20:]; [print('::error::'+x.replace('%','%25').replace(chr(13),'%0D')[:500]) for x in hits]"; test $$status -eq 0; \
 	test -f SideStore.ipa; \
 	cp SideStore.ipa ../APP.ipa; \
 	cd ..; \
