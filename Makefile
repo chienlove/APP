@@ -1,19 +1,19 @@
 all:
 	set -euo pipefail; \
-	xcodebuild -version; \
+	echo "::notice::stage xcode"; xcodebuild -version; \
 	rm -rf upstream; \
-	git clone --filter=blob:none https://github.com/SideStore/SideStore.git upstream; \
+	echo "::notice::stage clone"; git clone --filter=blob:none https://github.com/SideStore/SideStore.git upstream; \
 	git -C upstream checkout 613382511840fe3a8bcbb604eeb16edee492ce8e; \
-	git -C upstream submodule update --init --recursive; \
+	echo "::notice::stage submodule"; git -C upstream submodule update --init --recursive; \
 	actual="$$(git -C upstream/Dependencies/minimuxer rev-parse HEAD)"; \
 	echo "minimuxer HEAD: $$actual"; \
 	test "$$actual" = "f7799c48a95a09ec4c94a8df58b0a55e0d8bb2bb"; \
-	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/minimuxer-heartbeat.patch -o /tmp/minimuxer-heartbeat.patch; \
+	echo "::notice::stage patch"; curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/minimuxer-heartbeat.patch -o /tmp/minimuxer-heartbeat.patch; \
 	git -C upstream/Dependencies/minimuxer apply --check /tmp/minimuxer-heartbeat.patch; \
 	git -C upstream/Dependencies/minimuxer apply /tmp/minimuxer-heartbeat.patch; \
 	grep -Fq 'holdLockdownHeartbeat(serviceName: serviceName)' upstream/Dependencies/minimuxer/DeviceGateway/idevice/IdeviceGateway.swift; \
-	brew install ldid || true; brew install xcbeautify || true; brew link --overwrite ldid || true; brew link --overwrite xcbeautify || true; command -v ldid; command -v xcbeautify; \
-	cd upstream; \
+	echo "::notice::stage tools"; mkdir -p /tmp/tools; arch="$$(uname -m)"; case "$$arch" in arm64) asset=ldid_macosx_arm64;; x86_64) asset=ldid_macosx_x86_64;; *) echo "::error::unsupported arch $$arch"; exit 1;; esac; curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$$asset" -o /tmp/tools/ldid; chmod +x /tmp/tools/ldid; printf '#!/bin/sh\nexec cat\n' > /tmp/tools/xcbeautify; chmod +x /tmp/tools/xcbeautify; export PATH="/tmp/tools:$$PATH"; command -v ldid; command -v xcbeautify; ldid 2>&1 | head -1 || true; \
+	echo "::notice::stage build"; cd upstream; \
 	version="$$(python3 scripts/ci/workflow.py get-marketing-version)"; \
 	python3 scripts/ci/workflow.py set-marketing-version "$${version}-heartbeat"; \
 	status=0; python3 scripts/ci/workflow.py build > /tmp/sidestore-build.log 2>&1 || status=$$?; tail -120 /tmp/sidestore-build.log; { grep -E 'error:|BUILD FAILED|failed:' /tmp/sidestore-build.log build/logs/build.log 2>/dev/null | head -20; tail -20 /tmp/sidestore-build.log; } | while IFS= read -r line; do echo "::error::$$line"; done; test $$status -eq 0; \
