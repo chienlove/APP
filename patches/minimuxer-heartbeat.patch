@@ -1,0 +1,128 @@
+diff --git a/DeviceGateway/idevice/IdeviceGateway.swift b/DeviceGateway/idevice/IdeviceGateway.swift
+index e9310d0..0000000 100644
+--- a/DeviceGateway/idevice/IdeviceGateway.swift
++++ b/DeviceGateway/idevice/IdeviceGateway.swift
+@@ -87,3 +87,4 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @unchecked Sendable {
+     public override func cleanup() {
+         debugLog("[IdeviceGateway] cleanup() called")
++        stopLockdownHeartbeat()
+         if let pairingFile = self.pairingFile {
+@@ -632,6 +633,10 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @unchecked Sendable {
+         if pairingFileType == .rppairing {
+             return try performWithService(connect: connectRP, cleanup: cleanup, serviceName: serviceName, action: action)
++        } else if serviceName == "heartbeat" {
++            return try performWithTcpService(connect: connectLockdown, cleanup: cleanup, serviceName: serviceName, action: action)
+         } else {
++            let heartbeatGeneration = holdLockdownHeartbeat(serviceName: serviceName)
++            defer { releaseLockdownHeartbeat(generation: heartbeatGeneration) }
+             return try performWithTcpService(connect: connectLockdown, cleanup: cleanup, serviceName: serviceName, action: action)
+         }
+     }
+@@ -638,2 +643,107 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @unchecked Sendable {
+ 
++    private let heartbeatCondition = NSCondition()
++    private nonisolated(unsafe) var heartbeatRunningGeneration: Int? = nil
++    private nonisolated(unsafe) var heartbeatReady = false
++    private nonisolated(unsafe) var heartbeatDeadline = Date.distantPast
++    private nonisolated(unsafe) var heartbeatActiveServices = 0
++    private nonisolated(unsafe) var heartbeatGeneration = 0
++
++    private func holdLockdownHeartbeat(serviceName: String) -> Int {
++        let condition = self.heartbeatCondition
++        condition.lock()
++        defer { condition.unlock() }
++
++        self.heartbeatActiveServices += 1
++        self.heartbeatDeadline = max(self.heartbeatDeadline, Date().addingTimeInterval(60))
++        let generation = self.heartbeatGeneration
++        if self.heartbeatRunningGeneration != generation {
++            self.heartbeatRunningGeneration = generation
++            self.heartbeatReady = false
++            let thread = Thread { [weak self] in
++                self?.runLockdownHeartbeat(generation: generation)
++            }
++            thread.name = "minimuxer.lockdown-heartbeat"
++            thread.stackSize = 4 * 1024 * 1024
++            thread.start()
++        }
++
++        let limit = Date().addingTimeInterval(8)
++        while self.heartbeatRunningGeneration == generation && !self.heartbeatReady {
++            if !condition.wait(until: limit) { break }
++        }
++        debugLog("[IdeviceGateway] lockdown heartbeat ready: \(self.heartbeatReady) before \(serviceName), active: \(self.heartbeatActiveServices)")
++        return generation
++    }
++
++    private func releaseLockdownHeartbeat(generation: Int) {
++        let condition = self.heartbeatCondition
++        condition.lock()
++        if generation == self.heartbeatGeneration {
++            self.heartbeatActiveServices = max(0, self.heartbeatActiveServices - 1)
++            self.heartbeatDeadline = max(self.heartbeatDeadline, Date().addingTimeInterval(60))
++        }
++        condition.broadcast()
++        condition.unlock()
++    }
++
++    private func stopLockdownHeartbeat() {
++        let condition = self.heartbeatCondition
++        condition.lock()
++        self.heartbeatGeneration += 1
++        self.heartbeatActiveServices = 0
++        self.heartbeatDeadline = Date.distantPast
++        self.heartbeatReady = false
++        condition.broadcast()
++        condition.unlock()
++    }
++
++    private func runLockdownHeartbeat(generation: Int) {
++        let condition = self.heartbeatCondition
++        defer {
++            condition.lock()
++            if self.heartbeatRunningGeneration == generation {
++                self.heartbeatRunningGeneration = nil
++                self.heartbeatReady = false
++            }
++            condition.broadcast()
++            condition.unlock()
++            debugLog("[IdeviceGateway] lockdown heartbeat stopped")
++        }
++        do {
++            try performWithTcpService(connect: heartbeat_connect, cleanup: heartbeat_client_free, serviceName: "heartbeat") { client in
++                var timeout: UInt64 = 15
++                while true {
++                    condition.lock()
++                    let expired = generation != self.heartbeatGeneration
++                        || (self.heartbeatActiveServices == 0 && Date() >= self.heartbeatDeadline)
++                    condition.unlock()
++                    if expired { return }
++
++                    var requested: UInt64 = 0
++                    if let error = heartbeat_get_marco(client, timeout, &requested) {
++                        debugLog("[IdeviceGateway] lockdown heartbeat marco failed: \(getErrorMessage(from: error))")
++                        safeFreeError(error)
++                        return
++                    }
++                    if let error = heartbeat_send_polo(client) {
++                        debugLog("[IdeviceGateway] lockdown heartbeat polo failed: \(getErrorMessage(from: error))")
++                        safeFreeError(error)
++                        return
++                    }
++                    timeout = min(max(requested, 1) + 5, 60)
++
++                    condition.lock()
++                    if generation == self.heartbeatGeneration && !self.heartbeatReady {
++                        self.heartbeatReady = true
++                        debugLog("[IdeviceGateway] lockdown heartbeat established, interval: \(requested)")
++                    }
++                    condition.broadcast()
++                    condition.unlock()
++                }
++            }
++        } catch {
++            debugLog("[IdeviceGateway] lockdown heartbeat connect failed: \(error)")
++        }
++    }
++
+     private func syncFetchUDID() throws -> String {
