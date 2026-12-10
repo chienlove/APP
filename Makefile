@@ -16,7 +16,7 @@ all:
 	cd upstream; \
 	version="$$(python3 scripts/ci/workflow.py get-marketing-version)"; \
 	python3 scripts/ci/workflow.py set-marketing-version "$${version}-heartbeat"; \
-	python3 scripts/ci/workflow.py build; \
+	status=0; python3 scripts/ci/workflow.py build > /tmp/sidestore-build.log 2>&1 || status=$$?; tail -120 /tmp/sidestore-build.log; grep -E 'error:|BUILD FAILED|failed:' /tmp/sidestore-build.log | head -20 | while IFS= read -r line; do echo "::error::$$line"; done; test $$status -eq 0; \
 	test -f SideStore.ipa; \
 	cp SideStore.ipa ../APP.ipa; \
 	cd ..; \
