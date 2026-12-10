@@ -1,35 +1,29 @@
-BASEDIR = $(shell pwd)
-
-ifeq ($(CI),)
-    RESOLVE_FLAGS = -disableAutomaticPackageResolution
-endif
-
-all: ipa
-
-ipa:
-	@python3 tools/check_package_refs.py
-	@/bin/zsh -o pipefail -c 'xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath build $(RESOLVE_FLAGS) CODE_SIGNING_ALLOWED=NO OTHER_SWIFT_FLAGS="\$$(inherited) -disable-sandbox" 2>&1 | tee /tmp/app_build.log'
-	mkdir -p build/Payload
-	rsync -a --delete build/Build/Products/Release-iphoneos/APP.app/ build/Payload/APP.app/
-	@if [ -d EmbeddedPayload ]; then mkdir -p build/Payload/APP.app/EmbeddedPayload && rsync -a EmbeddedPayload/ build/Payload/APP.app/EmbeddedPayload/ && echo "embedded payload copied"; fi
-	cd build && rm -f APP.ipa.tmp && zip -qry APP.ipa.tmp Payload && mv APP.ipa.tmp APP.ipa
-	mv build/APP.ipa ./
-
-l10n:
-	@python3 Tools/l10n_audit.py
-
-order:
-	@python3 tools/gen_order_file.py --binary build/Build/Products/Release-iphoneos/APP.app/APP --out APP/launch.order
-
-order-verify:
-	nm -n build/Build/Products/Release-iphoneos/APP.app/APP | grep -E "3APP3AppV|12ThemeManager|12SettingsView" | head -12
-
-orderfile-collect:
-	@tools/orderfile/collect.sh build
-
-orderfile-gen:
-	@tools/orderfile/collect.sh gen
-
-clean:
-	xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath build $(RESOLVE_FLAGS) CODE_SIGNING_ALLOWED=NO clean
-	rm -f APP.ipa
+all:
+	set -euo pipefail; \
+	xcodebuild -version; \
+	rm -rf upstream; \
+	git clone --filter=blob:none https://github.com/SideStore/SideStore.git upstream; \
+	git -C upstream checkout 613382511840fe3a8bcbb604eeb16edee492ce8e; \
+	git -C upstream submodule update --init --recursive; \
+	actual="$$(git -C upstream/Dependencies/minimuxer rev-parse HEAD)"; \
+	echo "minimuxer HEAD: $$actual"; \
+	test "$$actual" = "f7799c48a95a09ec4c94a8df58b0a55e0d8bb2bb"; \
+	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/minimuxer-heartbeat.patch -o /tmp/minimuxer-heartbeat.patch; \
+	git -C upstream/Dependencies/minimuxer apply --check /tmp/minimuxer-heartbeat.patch; \
+	git -C upstream/Dependencies/minimuxer apply /tmp/minimuxer-heartbeat.patch; \
+	grep -Fq 'holdLockdownHeartbeat(serviceName: serviceName)' upstream/Dependencies/minimuxer/DeviceGateway/idevice/IdeviceGateway.swift; \
+	brew install ldid xcbeautify; \
+	cd upstream; \
+	version="$$(python3 scripts/ci/workflow.py get-marketing-version)"; \
+	python3 scripts/ci/workflow.py set-marketing-version "$${version}-heartbeat"; \
+	python3 scripts/ci/workflow.py build; \
+	test -f SideStore.ipa; \
+	cp SideStore.ipa ../APP.ipa; \
+	cd ..; \
+	unzip -l APP.ipa | grep -Fq 'Payload/SideStore.app/SideStore'; \
+	rm -rf /tmp/ipa-check; mkdir -p /tmp/ipa-check; \
+	unzip -q APP.ipa 'Payload/SideStore.app/Info.plist' -d /tmp/ipa-check; \
+	bundle_id="$$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /tmp/ipa-check/Payload/SideStore.app/Info.plist)"; \
+	echo "CFBundleIdentifier: $$bundle_id"; \
+	case "$$bundle_id" in com.SideStore.SideStore*) ;; *) echo "Unexpected bundle ID" >&2; exit 1;; esac; \
+	shasum -a 256 APP.ipa; ls -lh APP.ipa
