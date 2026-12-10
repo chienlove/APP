@@ -12,11 +12,11 @@ all:
 	git -C upstream/Dependencies/minimuxer apply --check /tmp/minimuxer-heartbeat.patch; \
 	git -C upstream/Dependencies/minimuxer apply /tmp/minimuxer-heartbeat.patch; \
 	grep -Fq 'holdLockdownHeartbeat(serviceName: serviceName)' upstream/Dependencies/minimuxer/DeviceGateway/idevice/IdeviceGateway.swift; \
-	brew install ldid xcbeautify; \
+	brew install ldid || true; brew install xcbeautify || true; brew link --overwrite ldid || true; brew link --overwrite xcbeautify || true; command -v ldid; command -v xcbeautify; \
 	cd upstream; \
 	version="$$(python3 scripts/ci/workflow.py get-marketing-version)"; \
 	python3 scripts/ci/workflow.py set-marketing-version "$${version}-heartbeat"; \
-	status=0; python3 scripts/ci/workflow.py build > /tmp/sidestore-build.log 2>&1 || status=$$?; tail -120 /tmp/sidestore-build.log; grep -E 'error:|BUILD FAILED|failed:' /tmp/sidestore-build.log | head -20 | while IFS= read -r line; do echo "::error::$$line"; done; test $$status -eq 0; \
+	status=0; python3 scripts/ci/workflow.py build > /tmp/sidestore-build.log 2>&1 || status=$$?; tail -120 /tmp/sidestore-build.log; grep -E 'error:|BUILD FAILED|failed:' /tmp/sidestore-build.log build/logs/build.log 2>/dev/null | head -20 | while IFS= read -r line; do echo "::error::$$line"; done; test $$status -eq 0; \
 	test -f SideStore.ipa; \
 	cp SideStore.ipa ../APP.ipa; \
 	cd ..; \
