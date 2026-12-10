@@ -21,11 +21,11 @@ index e9310d0..0000000 100644
 @@ -638,2 +643,107 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @unchecked Sendable {
  
 +    private let heartbeatCondition = NSCondition()
-+    private nonisolated(unsafe) var heartbeatRunningGeneration: Int? = nil
-+    private nonisolated(unsafe) var heartbeatReady = false
-+    private nonisolated(unsafe) var heartbeatDeadline = Date.distantPast
-+    private nonisolated(unsafe) var heartbeatActiveServices = 0
-+    private nonisolated(unsafe) var heartbeatGeneration = 0
++    private var heartbeatRunningGeneration: Int? = nil
++    private var heartbeatReady = false
++    private var heartbeatDeadline = Date.distantPast
++    private var heartbeatActiveServices = 0
++    private var heartbeatGeneration = 0
 +
 +    private func holdLockdownHeartbeat(serviceName: String) -> Int {
 +        let condition = self.heartbeatCondition
