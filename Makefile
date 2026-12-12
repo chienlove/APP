@@ -1,35 +1,33 @@
-BASEDIR = $(shell pwd)
-
-ifeq ($(CI),)
-    RESOLVE_FLAGS = -disableAutomaticPackageResolution
-endif
-
-all: ipa
-
-ipa:
-	@python3 tools/check_package_refs.py
-	@/bin/zsh -o pipefail -c 'xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath build $(RESOLVE_FLAGS) CODE_SIGNING_ALLOWED=NO OTHER_SWIFT_FLAGS="\$$(inherited) -disable-sandbox" 2>&1 | tee /tmp/app_build.log'
-	mkdir -p build/Payload
-	rsync -a --delete build/Build/Products/Release-iphoneos/APP.app/ build/Payload/APP.app/
-	@if [ -d EmbeddedPayload ]; then mkdir -p build/Payload/APP.app/EmbeddedPayload && rsync -a EmbeddedPayload/ build/Payload/APP.app/EmbeddedPayload/ && echo "embedded payload copied"; fi
-	cd build && rm -f APP.ipa.tmp && zip -qry APP.ipa.tmp Payload && mv APP.ipa.tmp APP.ipa
-	mv build/APP.ipa ./
-
-l10n:
-	@python3 Tools/l10n_audit.py
-
-order:
-	@python3 tools/gen_order_file.py --binary build/Build/Products/Release-iphoneos/APP.app/APP --out APP/launch.order
-
-order-verify:
-	nm -n build/Build/Products/Release-iphoneos/APP.app/APP | grep -E "3APP3AppV|12ThemeManager|12SettingsView" | head -12
-
-orderfile-collect:
-	@tools/orderfile/collect.sh build
-
-orderfile-gen:
-	@tools/orderfile/collect.sh gen
-
-clean:
-	xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath build $(RESOLVE_FLAGS) CODE_SIGNING_ALLOWED=NO clean
-	rm -f APP.ipa
+all:
+	set -euo pipefail; \
+	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
+	rm -rf upstream; \
+	echo "::notice::stage clone"; git clone --filter=blob:none https://github.com/SideStore/SideStore.git upstream; \
+	git -C upstream checkout 613382511840fe3a8bcbb604eeb16edee492ce8e; \
+	echo "::notice::stage submodule"; git -C upstream submodule update --init --recursive; \
+	actual="$$(git -C upstream/Dependencies/minimuxer rev-parse HEAD)"; \
+	echo "minimuxer HEAD: $$actual"; \
+	test "$$actual" = "f7799c48a95a09ec4c94a8df58b0a55e0d8bb2bb"; \
+	echo "::notice::stage patch"; curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/minimuxer-heartbeat.patch -o /tmp/minimuxer-heartbeat.patch; \
+	git -C upstream/Dependencies/minimuxer apply --check /tmp/minimuxer-heartbeat.patch; \
+	git -C upstream/Dependencies/minimuxer apply /tmp/minimuxer-heartbeat.patch; \
+	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/sidestore-vi.patch -o /tmp/sidestore-vi.patch; \
+	git -C upstream apply --check /tmp/sidestore-vi.patch; \
+	git -C upstream apply /tmp/sidestore-vi.patch; \
+	grep -Fq 'Mac OS X;26.6;25F84' upstream/SideStore/AppConstants.swift; \
+	grep -Fq 'holdLockdownHeartbeat(serviceName: serviceName)' upstream/Dependencies/minimuxer/DeviceGateway/idevice/IdeviceGateway.swift; \
+	echo "::notice::stage tools"; mkdir -p /tmp/tools; arch="$$(uname -m)"; case "$$arch" in arm64) asset=ldid_macosx_arm64;; x86_64) asset=ldid_macosx_x86_64;; *) echo "::error::unsupported arch $$arch"; exit 1;; esac; curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$$asset" -o /tmp/tools/ldid; chmod +x /tmp/tools/ldid; printf '#!/bin/sh\nexec cat\n' > /tmp/tools/xcbeautify; chmod +x /tmp/tools/xcbeautify; export PATH="/tmp/tools:$$PATH"; command -v ldid; command -v xcbeautify; ldid 2>&1 | head -1 || true; \
+	echo "::notice::stage build"; cd upstream; \
+	version="$$(python3 scripts/ci/workflow.py get-marketing-version)"; \
+	python3 scripts/ci/workflow.py set-marketing-version "$${version}-vi"; \
+	status=0; { set -e; mkdir -p build/logs; echo "::notice::stage make-build"; NSUnbufferedIO=YES make -B build 2>&1 | tee build/logs/build.log | xcbeautify --renderer github-actions; echo "::notice::stage fakesign"; make fakesign | tee -a build/logs/build.log; echo "::notice::stage ipa"; make ipa | tee -a build/logs/build.log; } > /tmp/sidestore-build.log 2>&1 || status=$$?; cp /tmp/sidestore-build.log /tmp/app_build.log; tail -120 /tmp/sidestore-build.log; echo "::notice::build-status $$status"; test $$status -eq 0 || python3 -c "import pathlib; lines=[]; [lines.extend(pathlib.Path(p).read_text(errors='ignore').splitlines()) for p in ['/tmp/sidestore-build.log','build/logs/build.log'] if pathlib.Path(p).exists()]; hits=[x for x in lines if any(k in x.lower() for k in [': error:','build failed','fatal error','command failed'])][:20] or lines[-20:]; [print('::error::'+x.replace('%','%25').replace(chr(13),'%0D')[:500]) for x in hits]"; test $$status -eq 0; \
+	test -f SideStore.ipa; \
+	cp SideStore.ipa ../APP.ipa; \
+	cd ..; \
+	unzip -l APP.ipa | grep -Fq 'Payload/SideStore.app/SideStore'; \
+	rm -rf /tmp/ipa-check; mkdir -p /tmp/ipa-check; \
+	unzip -q APP.ipa 'Payload/SideStore.app/Info.plist' -d /tmp/ipa-check; \
+	bundle_id="$$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /tmp/ipa-check/Payload/SideStore.app/Info.plist)"; \
+	echo "CFBundleIdentifier: $$bundle_id"; \
+	case "$$bundle_id" in com.SideStore.SideStore*) ;; *) echo "Unexpected bundle ID" >&2; exit 1;; esac; \
+	shasum -a 256 APP.ipa; ls -lh APP.ipa
