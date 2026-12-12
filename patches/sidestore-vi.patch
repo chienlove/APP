@@ -1146,7 +1146,7 @@ index 7538b1a6..128151f5 100644
          }
          
 diff --git a/AltStore/My Apps/MyAppsViewController.swift b/AltStore/My Apps/MyAppsViewController.swift
-index 0721a464..c974aeeb 100644
+index 0721a464..383c5b3c 100644
 --- a/AltStore/My Apps/MyAppsViewController.swift	
 +++ b/AltStore/My Apps/MyAppsViewController.swift	
 @@ -251,7 +251,7 @@ class MyAppsViewController: UICollectionViewController
@@ -1322,7 +1322,7 @@ index 0721a464..c974aeeb 100644
 -                let extText = extCount == 1 ? NSLocalizedString("app extension", comment: "") : NSLocalizedString("app extensions", comment: "")
 -                message = String(format: NSLocalizedString("Non-developer Apple IDs are limited to 3 active apps and app extensions, and \"%@\" contains %@ %@. Please choose an app to deactivate.", comment: ""), installedApp.name, NSNumber(value: extCount), extText)
 +                let extText = extCount == 1 ? NSLocalizedString("tiện ích mở rộng của ứng dụng", comment: "") : NSLocalizedString("phần mở rộng ứng dụng", comment: "")
-+                message = String(format: NSLocalizedString("Apple ID không phải nhà phát triển bị giới hạn ở 3 ứng dụng và tiện ích mở rộng đang hoạt động, và \\"%@\\" chứa %@ %@. Vui lòng chọn một ứng dụng để hủy kích hoạt.", comment: ""), installedApp.name, NSNumber(value: extCount), extText)
++                message = String(format: NSLocalizedString("Apple ID không phải nhà phát triển bị giới hạn ở 3 ứng dụng và tiện ích mở rộng đang hoạt động, và \"%@\" chứa %@ %@. Vui lòng chọn một ứng dụng để hủy kích hoạt.", comment: ""), installedApp.name, NSNumber(value: extCount), extText)
              }
          } else {
 -            title = NSLocalizedString("Cannot Activate More than 3 Apps", comment: "")
@@ -3690,7 +3690,7 @@ index 2d8ac5db..69765669 100644
              }
              return false
 diff --git a/SideStore/DeepLinks/InstallAppDialog.swift b/SideStore/DeepLinks/InstallAppDialog.swift
-index 66678621..9c259359 100644
+index 66678621..8275b3b0 100644
 --- a/SideStore/DeepLinks/InstallAppDialog.swift
 +++ b/SideStore/DeepLinks/InstallAppDialog.swift
 @@ -45,31 +45,31 @@ public enum InstallAppDialog {
@@ -3768,7 +3768,7 @@ index 66678621..9c259359 100644
          if ipaURL.isFileURL {
              let appName = ipaURL.deletingPathExtension().lastPathComponent
 -            message = String(format: NSLocalizedString("Do you want to continue? This will install \"%@\".", comment: ""), appName)
-+            message = String(format: NSLocalizedString("Bạn có muốn tiếp tục không? Thao tác này sẽ cài đặt \\"%@\\".", comment: ""), appName)
++            message = String(format: NSLocalizedString("Bạn có muốn tiếp tục không? Thao tác này sẽ cài đặt \"%@\".", comment: ""), appName)
          } else {
 -            message = String(format: NSLocalizedString("Do you want to continue? This will download and install from:\n%@", comment: ""), ipaURL.absoluteString)
 +            message = String(format: NSLocalizedString("Bạn có muốn tiếp tục không? Thao tác này sẽ tải xuống và cài đặt từ:\n%@", comment: ""), ipaURL.absoluteString)
@@ -3780,7 +3780,7 @@ index 66678621..9c259359 100644
          onCancel: @escaping () -> Void = {}
      ) {
 -        let message = String(format: NSLocalizedString("Do you want to continue? This will install \"%@\".", comment: ""), storeApp.name)
-+        let message = String(format: NSLocalizedString("Bạn có muốn tiếp tục không? Thao tác này sẽ cài đặt \\"%@\\".", comment: ""), storeApp.name)
++        let message = String(format: NSLocalizedString("Bạn có muốn tiếp tục không? Thao tác này sẽ cài đặt \"%@\".", comment: ""), storeApp.name)
          self.presentConfirmation(
              message: message,
              from: presentingViewController,
@@ -3789,7 +3789,7 @@ index 66678621..9c259359 100644
          onCancel: @escaping () -> Void = {}
      ) {
 -        let message = String(format: NSLocalizedString("Do you want to continue? This will reinstall \"%@\".", comment: ""), installedApp.name)
-+        let message = String(format: NSLocalizedString("Bạn có muốn tiếp tục? Thao tác này sẽ cài lại \\"%@\\".", comment: ""), installedApp.name)
++        let message = String(format: NSLocalizedString("Bạn có muốn tiếp tục? Thao tác này sẽ cài lại \"%@\".", comment: ""), installedApp.name)
          self.presentConfirmation(
              message: message,
              from: presentingViewController,
@@ -5842,7 +5842,7 @@ index 8991f5cf..a65ec513 100644
                  
              if !text.isEmpty {
 diff --git a/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift b/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift
-index cacd5c11..c4b4d591 100644
+index cacd5c11..7485bfef 100644
 --- a/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift
 +++ b/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift
 @@ -154,7 +154,7 @@ public struct InfoPlistCustomizationCoreView: View {
@@ -5947,7 +5947,7 @@ index cacd5c11..c4b4d591 100644
                          .font(.system(size: 12, weight: .semibold))
                          .foregroundColor(.orange)
 -                    Text("Matches installed app \"\(existingName)\" — will update existing app")
-+                    Text("Khớp với ứng dụng đã cài \\"\(existingName)\\" — sẽ cập nhật ứng dụng hiện có")
++                    Text("Khớp với ứng dụng đã cài \"\(existingName)\" — sẽ cập nhật ứng dụng hiện có")
                          .font(.footnote)
                          .foregroundColor(.orange)
                  }
@@ -10658,7 +10658,7 @@ index c0006716..4b48356d 100644
          ) { [weak self] _ in
              self?.targetImportMode = nil
 diff --git a/SideStore/Views/Settings/Advanced/PairingFile/PairingViewController.swift b/SideStore/Views/Settings/Advanced/PairingFile/PairingViewController.swift
-index 1b125bb9..a8f74648 100644
+index 1b125bb9..c71e2553 100644
 --- a/SideStore/Views/Settings/Advanced/PairingFile/PairingViewController.swift
 +++ b/SideStore/Views/Settings/Advanced/PairingFile/PairingViewController.swift
 @@ -21,14 +21,14 @@ final class PairingViewController: NSObject {
@@ -10671,7 +10671,7 @@ index 1b125bb9..a8f74648 100644
 -            ? NSLocalizedString("The selected pairing file is invalid or not usable. Please select a valid pairing file.", comment: "")
 -            : NSLocalizedString("Select the pairing file or select \"Help\" for help.", comment: "")
 +            ? NSLocalizedString("Tệp ghép nối đã chọn không hợp lệ hoặc không sử dụng được. Vui lòng chọn tệp ghép nối hợp lệ.", comment: "")
-+            : NSLocalizedString("Chọn tệp ghép nối hoặc chọn \\"Trợ giúp\\" để được trợ giúp.", comment: "")
++            : NSLocalizedString("Chọn tệp ghép nối hoặc chọn \"Trợ giúp\" để được trợ giúp.", comment: "")
          
          let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
          alert.setMarkdownMessage(message)
