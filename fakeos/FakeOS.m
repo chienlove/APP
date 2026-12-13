@@ -1,0 +1,158 @@
+#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+#import <objc/runtime.h>
+#import <string.h>
+#import <stdio.h>
+#import <sys/sysctl.h>
+
+static BOOL gSpoof = NO;
+static BOOL gSeen2FA = NO;
+static FILE *gLog = NULL;
+
+static void flog(const char *fmt, ...) {
+    if (!gLog) {
+        NSString *p = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/FakeOS.log"];
+        gLog = fopen(p.fileSystemRepresentation, "a");
+        if (!gLog) return;
+    }
+    va_list ap; va_start(ap, fmt);
+    vfprintf(gLog, fmt, ap);
+    va_end(ap);
+    fputc('\n', gLog); fflush(gLog);
+}
+
+static NSString *rewrite(NSString *s) {
+    if (![s isKindOfClass:[NSString class]]) return s;
+    NSArray *pairs = @[
+        @[@"iPhone11,2", @"iPhone15,2"],
+        @[@"iPhone OS 18_7", @"iPhone OS 26_2"],
+        @[@"18_7", @"26_2"],
+        @[@"18.7.2", @"26.2"],
+        @[@"18.7", @"26.2"],
+        @[@"Mobile/22H124", @"Mobile/23C55"],
+        @[@"22H124", @"23C55"],
+    ];
+    NSString *r = s;
+    for (NSArray *p in pairs) r = [r stringByReplacingOccurrencesOfString:p[0] withString:p[1]];
+    return r;
+}
+
+static IMP o_sysVer, o_osVer, o_atLeast, o_osStr, o_resign, o_didAppear, o_setHdr, o_addHdr, o_setBody;
+static NSString *f_sysVer(id self, SEL _cmd) {
+    if (gSpoof) return @"26.2";
+    return ((NSString *(*)(id, SEL))o_sysVer)(self, _cmd);
+}
+static NSOperatingSystemVersion f_osVer(id self, SEL _cmd) {
+    if (gSpoof) return (NSOperatingSystemVersion){26, 2, 0};
+    return ((NSOperatingSystemVersion (*)(id, SEL))o_osVer)(self, _cmd);
+}
+static BOOL f_atLeast(id self, SEL _cmd, NSOperatingSystemVersion v) {
+    if (gSpoof) return v.majorVersion < 26 || (v.majorVersion == 26 && v.minorVersion <= 2);
+    return ((BOOL (*)(id, SEL, NSOperatingSystemVersion))o_atLeast)(self, _cmd, v);
+}
+static NSString *f_osStr(id self, SEL _cmd) {
+    if (gSpoof) return @"Version 26.2 (Build 23C55)";
+    return ((NSString *(*)(id, SEL))o_osStr)(self, _cmd);
+}
+static BOOL f_resign(id self, SEL _cmd) {
+    BOOL r = ((BOOL (*)(id, SEL))o_resign)(self, _cmd);
+    if (gSeen2FA && !gSpoof) {
+        gSpoof = YES;
+        flog(">>> SPOOF ON (2FA field resigned) version now 26.2 model iPhone15,2");
+    }
+    return r;
+}
+static void f_didAppear(id self, SEL _cmd, BOOL animated) {
+    const char *name = class_getName([self class]);
+    flog("viewDidAppear %s", name);
+    if (name && strstr(name, "TwoFactorCode")) {
+        gSeen2FA = YES;
+        flog(">>> 2FA screen seen; will spoof after code submit");
+    }
+    ((void (*)(id, SEL, BOOL))o_didAppear)(self, _cmd, animated);
+}
+static void f_setHdr(id self, SEL _cmd, NSString *value, NSString *field) {
+    NSString *v = rewrite(value);
+    if (![v isEqual:value]) flog("rewrite header %s", field.UTF8String);
+    ((void (*)(id, SEL, NSString *, NSString *))o_setHdr)(self, _cmd, v, field);
+}
+static void f_addHdr(id self, SEL _cmd, NSString *value, NSString *field) {
+    NSString *v = rewrite(value);
+    if (![v isEqual:value]) flog("rewrite add-header %s", field.UTF8String);
+    ((void (*)(id, SEL, NSString *, NSString *))o_addHdr)(self, _cmd, v, field);
+}
+static void f_setBody(id self, SEL _cmd, NSData *body) {
+    NSData *b = body;
+    if (body.length) {
+        NSString *s = [[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding];
+        if (s) {
+            NSString *r = rewrite(s);
+            if (![r isEqual:s]) {
+                flog("rewrite HTTP body (%lu bytes)", (unsigned long)body.length);
+                b = [r dataUsingEncoding:NSUTF8StringEncoding];
+            }
+        }
+    }
+    ((void (*)(id, SEL, NSData *))o_setBody)(self, _cmd, b);
+}
+
+static void swizzle(Class cls, SEL sel, IMP imp, IMP *orig) {
+    Method m = class_getInstanceMethod(cls, sel);
+    if (m) *orig = method_setImplementation(m, imp);
+}
+
+extern int sysctlbyname(const char *, void *, size_t *, void *, size_t);
+static int my_sysctlbyname(const char *name, void *oldp, size_t *oldlenp, void *newp, size_t newlen) {
+    if (gSpoof && name && oldp && oldlenp) {
+        const char *fake = NULL;
+        if (!strcmp(name, "kern.osproductversion")) fake = "26.2";
+        else if (!strcmp(name, "kern.osversion")) fake = "23C55";
+        else if (!strcmp(name, "hw.machine") || !strcmp(name, "hw.model")) fake = "iPhone15,2";
+        if (fake) {
+            size_t need = strlen(fake) + 1;
+            if (*oldlenp >= need) { memcpy(oldp, fake, need); *oldlenp = need; return 0; }
+            *oldlenp = need; return -1;
+        }
+    }
+    return sysctlbyname(name, oldp, oldlenp, newp, newlen);
+}
+extern CFDictionaryRef CFCopySystemVersionDictionary(void);
+static CFDictionaryRef my_CFCopySystemVersionDictionary(void) {
+    CFDictionaryRef d = CFCopySystemVersionDictionary();
+    if (!gSpoof || !d) return d;
+    NSMutableDictionary *m = [(__bridge NSDictionary *)d mutableCopy];
+    CFRelease(d);
+    m[@"ProductVersion"] = @"26.2";
+    m[@"ProductBuildVersion"] = @"23C55";
+    return (__bridge_retained CFDictionaryRef)m;
+}
+typedef struct { const void *replacement; const void *replacee; } interpose_t;
+__attribute__((used)) static const interpose_t interposers[]
+    __attribute__((section("__DATA,__interpose"))) = {
+    {(const void *)my_sysctlbyname, (const void *)sysctlbyname},
+    {(const void *)my_CFCopySystemVersionDictionary, (const void *)CFCopySystemVersionDictionary},
+};
+
+static id pf_nil(id self, SEL _cmd) { return nil; }
+static long pf_zero(id self, SEL _cmd) { return 0; }
+
+__attribute__((constructor)) static void init26(void) {
+    flog("=== FakeOS v26 (time-gated spoof after 2FA; header/body rewrite always; model iPhone15,2) bundle=%s ===",
+         NSBundle.mainBundle.bundleIdentifier.UTF8String);
+    swizzle(UIDevice.class, @selector(systemVersion), (IMP)f_sysVer, &o_sysVer);
+    swizzle(NSProcessInfo.class, @selector(operatingSystemVersion), (IMP)f_osVer, &o_osVer);
+    swizzle(NSProcessInfo.class, @selector(isOperatingSystemAtLeastVersion:), (IMP)f_atLeast, &o_atLeast);
+    swizzle(NSProcessInfo.class, @selector(operatingSystemVersionString), (IMP)f_osStr, &o_osStr);
+    swizzle(UITextField.class, @selector(resignFirstResponder), (IMP)f_resign, &o_resign);
+    swizzle(UIViewController.class, @selector(viewDidAppear:), (IMP)f_didAppear, &o_didAppear);
+    swizzle(NSMutableURLRequest.class, @selector(setValue:forHTTPHeaderField:), (IMP)f_setHdr, &o_setHdr);
+    swizzle(NSMutableURLRequest.class, @selector(addValue:forHTTPHeaderField:), (IMP)f_addHdr, &o_addHdr);
+    swizzle(NSMutableURLRequest.class, @selector(setHTTPBody:), (IMP)f_setBody, &o_setBody);
+    Class g = objc_getClass("UIWindowSceneGeometry");
+    if (g && !class_getInstanceMethod(g, @selector(coordinateSpace)))
+        class_addMethod(g, @selector(coordinateSpace), (IMP)pf_nil, "@@:");
+    Class f = objc_getClass("_UIFormSheetPresentationController");
+    if (f && !class_getInstanceMethod(f, @selector(preferredPlacement)))
+        class_addMethod(f, @selector(preferredPlacement), (IMP)pf_zero, "q@:");
+    flog("hooks installed (spoof OFF)");
+}
