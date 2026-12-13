@@ -5,37 +5,87 @@
 #import <stdio.h>
 #import <sys/sysctl.h>
 #import <dlfcn.h>
+#import <pthread.h>
 
 static BOOL gSpoof = NO;
 static BOOL gSeen2FA = NO;
 static FILE *gLog = NULL;
+static pthread_mutex_t gLogLock = PTHREAD_MUTEX_INITIALIZER;
 
 static void flog(const char *fmt, ...) {
+    pthread_mutex_lock(&gLogLock);
     if (!gLog) {
         NSString *p = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/FakeOS.log"];
         gLog = fopen(p.fileSystemRepresentation, "a");
-        if (!gLog) return;
+        if (!gLog) { pthread_mutex_unlock(&gLogLock); return; }
     }
     va_list ap; va_start(ap, fmt);
     vfprintf(gLog, fmt, ap);
     va_end(ap);
     fputc('\n', gLog); fflush(gLog);
+    pthread_mutex_unlock(&gLogLock);
 }
 
+static NSArray *gRules = nil;
+static NSArray *rules(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSArray *defs = @[
+            @[@"iPhone(8|9|10|11|12|13|14|15),[0-9]+", @"iPhone16,2"],
+            @[@"iPhone OS [0-9]+_[0-9]+(_[0-9]+)?", @"iPhone OS 26_2"],
+            @[@"CPU OS [0-9]+_[0-9]+(_[0-9]+)?", @"CPU OS 26_2"],
+            @[@"Mobile/[0-9A-Za-z]+", @"Mobile/23C55"],
+            @[@"FBSV/[0-9._]+", @"FBSV/26.2"],
+            @[@"FBDV/[^;\\]]+", @"FBDV/iPhone16,2"],
+            @[@"Version/[0-9.]+", @"Version/26.2"],
+            @[@"(\"(os_version|osVersion|os_ver|device_os_version|client_os_version|system_version|sdk_version)\"\\s*:\\s*\")[0-9][0-9._]*(\")", @"$126.2$3"],
+            @[@"((os_version|device_os_version|client_os_version)=)[0-9][0-9._]*", @"$126.2"],
+            @[@"iOS[ _/]1[0-8][._][0-9][0-9._]*", @"iOS 26.2"],
+            @[@"18\\.7\\.2", @"26.2"],
+            @[@"22H124", @"23C55"],
+        ];
+        NSMutableArray *out = [NSMutableArray array];
+        for (NSArray *d in defs) {
+            NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:d[0] options:0 error:nil];
+            if (re) [out addObject:@[re, d[1]]];
+        }
+        gRules = [out copy];
+        flog("regex rules compiled lazily: %lu", (unsigned long)gRules.count);
+    });
+    return gRules;
+}
 static NSString *rewrite(NSString *s) {
-    if (![s isKindOfClass:[NSString class]]) return s;
-    NSArray *pairs = @[
-        @[@"iPhone11,2", @"iPhone15,2"],
-        @[@"iPhone OS 18_7", @"iPhone OS 26_2"],
-        @[@"18_7", @"26_2"],
-        @[@"18.7.2", @"26.2"],
-        @[@"18.7", @"26.2"],
-        @[@"Mobile/22H124", @"Mobile/23C55"],
-        @[@"22H124", @"23C55"],
-    ];
+    if (![s isKindOfClass:[NSString class]] || !s.length) return s;
     NSString *r = s;
-    for (NSArray *p in pairs) r = [r stringByReplacingOccurrencesOfString:p[0] withString:p[1]];
+    for (NSArray *rule in rules())
+        r = [rule[0] stringByReplacingMatchesInString:r options:0 range:NSMakeRange(0, r.length) withTemplate:rule[1]];
     return r;
+}
+static BOOL sensitiveField(NSString *f) {
+    if (!f) return YES;
+    NSString *l = f.lowercaseString;
+    for (NSString *k in @[@"authorization",@"cookie",@"token",@"password",@"secret",@"device",@"uuid",@"session",@"auth"])
+        if ([l containsString:k]) return YES;
+    return NO;
+}
+static NSString *redactBody(NSString *s) {
+    if (!s) return @"";
+    NSString *r = s;
+    NSArray *pats = @[
+        @"(\"(access_token|token|password|code|otp|device_id|family_device_id|uuid|session_id)\"\\s*:\\s*\")[^\"]*(\")",
+        @"((access_token|token|password|code|otp|device_id|family_device_id|uuid|session_id)=)[^&]*",
+    ];
+    for (NSString *pat in pats) {
+        NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:pat options:NSRegularExpressionCaseInsensitive error:nil];
+        if (re) r = [re stringByReplacingMatchesInString:r options:0 range:NSMakeRange(0,r.length) withTemplate:@"$1<redacted>$3"];
+    }
+    if (r.length > 600) r = [[r substringToIndex:600] stringByAppendingString:@"...<truncated>"];
+    return r;
+}
+static void dumpHeader(NSString *field, NSString *value) {
+    if (!gSpoof) return;
+    if (sensitiveField(field)) flog("POST2FA header %s = <redacted len=%lu>", field.UTF8String ?: "?", (unsigned long)value.length);
+    else flog("POST2FA header %s = %.600s", field.UTF8String ?: "?", value.UTF8String ?: "");
 }
 
 static IMP o_sysVer, o_osVer, o_atLeast, o_osStr, o_resign, o_didAppear, o_setHdr, o_addHdr, o_setBody;
@@ -59,7 +109,7 @@ static BOOL f_resign(id self, SEL _cmd) {
     BOOL r = ((BOOL (*)(id, SEL))o_resign)(self, _cmd);
     if (gSeen2FA && !gSpoof) {
         gSpoof = YES;
-        flog(">>> SPOOF ON (2FA field resigned) version now 26.2 model iPhone15,2");
+        flog(">>> SPOOF ON (2FA field resigned) version now 26.2 model iPhone16,2");
     }
     return r;
 }
@@ -74,11 +124,13 @@ static void f_didAppear(id self, SEL _cmd, BOOL animated) {
 }
 static void f_setHdr(id self, SEL _cmd, NSString *value, NSString *field) {
     NSString *v = rewrite(value);
+    dumpHeader(field, v);
     if (![v isEqual:value]) flog("rewrite header %s", field.UTF8String);
     ((void (*)(id, SEL, NSString *, NSString *))o_setHdr)(self, _cmd, v, field);
 }
 static void f_addHdr(id self, SEL _cmd, NSString *value, NSString *field) {
     NSString *v = rewrite(value);
+    dumpHeader(field, v);
     if (![v isEqual:value]) flog("rewrite add-header %s", field.UTF8String);
     ((void (*)(id, SEL, NSString *, NSString *))o_addHdr)(self, _cmd, v, field);
 }
@@ -88,6 +140,7 @@ static void f_setBody(id self, SEL _cmd, NSData *body) {
         NSString *s = [[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding];
         if (s) {
             NSString *r = rewrite(s);
+            if (gSpoof) flog("POST2FA body = %s", redactBody(r).UTF8String);
             if (![r isEqual:s]) {
                 flog("rewrite HTTP body (%lu bytes)", (unsigned long)body.length);
                 b = [r dataUsingEncoding:NSUTF8StringEncoding];
@@ -108,7 +161,7 @@ static int my_sysctlbyname(const char *name, void *oldp, size_t *oldlenp, void *
         const char *fake = NULL;
         if (!strcmp(name, "kern.osproductversion")) fake = "26.2";
         else if (!strcmp(name, "kern.osversion")) fake = "23C55";
-        else if (!strcmp(name, "hw.machine") || !strcmp(name, "hw.model")) fake = "iPhone15,2";
+        else if (!strcmp(name, "hw.machine") || !strcmp(name, "hw.model")) fake = "iPhone16,2";
         if (fake) {
             size_t need = strlen(fake) + 1;
             if (*oldlenp >= need) { memcpy(oldp, fake, need); *oldlenp = need; return 0; }
@@ -137,8 +190,8 @@ __attribute__((used)) static const interpose_t interposers[]
 static id pf_nil(id self, SEL _cmd) { return nil; }
 static long pf_zero(id self, SEL _cmd) { return 0; }
 
-__attribute__((constructor)) static void init26(void) {
-    flog("=== FakeOS v26 (time-gated spoof after 2FA; header/body rewrite always; model iPhone15,2) bundle=%s ===",
+__attribute__((constructor)) static void init31(void) {
+    flog("=== FakeOS v31 (no alert block; lazy regex; redacted post-2FA dump; model iPhone16,2; spoof after 2FA) bundle=%s ===",
          NSBundle.mainBundle.bundleIdentifier.UTF8String);
     swizzle(UIDevice.class, @selector(systemVersion), (IMP)f_sysVer, &o_sysVer);
     swizzle(NSProcessInfo.class, @selector(operatingSystemVersion), (IMP)f_osVer, &o_osVer);
