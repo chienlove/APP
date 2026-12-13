@@ -4,6 +4,7 @@
 #import <string.h>
 #import <stdio.h>
 #import <sys/sysctl.h>
+#import <dlfcn.h>
 
 static BOOL gSpoof = NO;
 static BOOL gSeen2FA = NO;
@@ -116,9 +117,10 @@ static int my_sysctlbyname(const char *name, void *oldp, size_t *oldlenp, void *
     }
     return sysctlbyname(name, oldp, oldlenp, newp, newlen);
 }
-extern CFDictionaryRef CFCopySystemVersionDictionary(void);
+typedef CFDictionaryRef (*CFCopyFn)(void);
+static CFCopyFn realCFCopy(void){return (CFCopyFn)dlsym(RTLD_DEFAULT,"CFCopySystemVersionDictionary");}
 static CFDictionaryRef my_CFCopySystemVersionDictionary(void) {
-    CFDictionaryRef d = CFCopySystemVersionDictionary();
+    CFCopyFn f=realCFCopy(); if(!f) return NULL; CFDictionaryRef d = f();
     if (!gSpoof || !d) return d;
     NSMutableDictionary *m = [(__bridge NSDictionary *)d mutableCopy];
     CFRelease(d);
@@ -130,7 +132,6 @@ typedef struct { const void *replacement; const void *replacee; } interpose_t;
 __attribute__((used)) static const interpose_t interposers[]
     __attribute__((section("__DATA,__interpose"))) = {
     {(const void *)my_sysctlbyname, (const void *)sysctlbyname},
-    {(const void *)my_CFCopySystemVersionDictionary, (const void *)CFCopySystemVersionDictionary},
 };
 
 static id pf_nil(id self, SEL _cmd) { return nil; }
