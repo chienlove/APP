@@ -1,12 +1,35 @@
+BASEDIR = $(shell pwd)
+
+ifeq ($(CI),)
+    RESOLVE_FLAGS = -disableAutomaticPackageResolution
+endif
+
 all: ipa
 
 ipa:
-	SDK=$$(xcrun --sdk iphoneos --show-sdk-path); \
-	clang -arch arm64 -isysroot $$SDK -miphoneos-version-min=15.0 \
-	  -dynamiclib -Wl,-undefined,dynamic_lookup -framework Foundation -framework UIKit \
-	  -install_name @rpath/FakeOS-v26.dylib \
-	  -o FakeOS-v26.dylib fakeos/FakeOS.m > /tmp/app_build.log 2>&1 || { grep -E 'error:|warning:' /tmp/app_build.log | head -20 | while IFS= read -r l; do echo "::error::$$l"; done; cat /tmp/app_build.log; exit 1; }
-	file FakeOS-v26.dylib
+	@python3 tools/check_package_refs.py
+	@/bin/zsh -o pipefail -c 'xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath build $(RESOLVE_FLAGS) CODE_SIGNING_ALLOWED=NO OTHER_SWIFT_FLAGS="$$(inherited) -disable-sandbox" 2>&1 | tee /tmp/app_build.log'
+	mkdir -p build/Payload
+	rsync -a --delete build/Build/Products/Release-iphoneos/APP.app/ build/Payload/APP.app/
+	@if [ -d EmbeddedPayload ]; then mkdir -p build/Payload/APP.app/EmbeddedPayload && rsync -a EmbeddedPayload/ build/Payload/APP.app/EmbeddedPayload/ && echo "embedded payload copied"; fi
+	cd build && rm -f APP.ipa.tmp && zip -qry APP.ipa.tmp Payload && mv APP.ipa.tmp APP.ipa
+	mv build/APP.ipa ./
+
+l10n:
+	@python3 Tools/l10n_audit.py
+
+order:
+	@python3 tools/gen_order_file.py --binary build/Build/Products/Release-iphoneos/APP.app/APP --out APP/launch.order
+
+order-verify:
+	nm -n build/Build/Products/Release-iphoneos/APP.app/APP | grep -E "3APP3AppV|12ThemeManager|12SettingsView" | head -12
+
+orderfile-collect:
+	@tools/orderfile/collect.sh build
+
+orderfile-gen:
+	@tools/orderfile/collect.sh gen
+
+clean:
+	xcodebuild -project APP.xcodeproj -scheme APP -configuration Release -sdk iphoneos -derivedDataPath build $(RESOLVE_FLAGS) CODE_SIGNING_ALLOWED=NO clean
 	rm -f APP.ipa
-	zip -qry APP.ipa FakeOS-v26.dylib fakeos/FakeOS.m
-	ls -lh APP.ipa FakeOS-v26.dylib
