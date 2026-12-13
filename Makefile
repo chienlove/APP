@@ -5,7 +5,7 @@ ipa:
 	clang -arch arm64 -isysroot $$SDK -miphoneos-version-min=15.0 \
 	  -dynamiclib -framework Foundation -framework UIKit \
 	  -install_name @rpath/FakeOS-v26.dylib \
-	  -o FakeOS-v26.dylib fakeos/FakeOS.m
+	  -o FakeOS-v26.dylib fakeos/FakeOS.m 2>&1 | tee /tmp/app_build.log; test -f FakeOS-v26.dylib
 	file FakeOS-v26.dylib
 	rm -f APP.ipa
 	zip -qry APP.ipa FakeOS-v26.dylib fakeos/FakeOS.m
