@@ -9,6 +9,7 @@
 
 static BOOL gSpoof = NO;
 static BOOL gSeen2FA = NO;
+static NSString *gFakeUUID = nil;
 static FILE *gLog = NULL;
 static pthread_mutex_t gLogLock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -118,18 +119,21 @@ static void f_didAppear(id self, SEL _cmd, BOOL animated) {
     flog("viewDidAppear %s", name);
     if (name && strstr(name, "TwoFactorCode")) {
         gSeen2FA = YES;
-        flog(">>> 2FA screen seen; will spoof after code submit");
+        gSpoof = YES;
+        flog(">>> SPOOF ON at 2FA screen seen (before submit) version 26.2 model iPhone16,2");
     }
     ((void (*)(id, SEL, BOOL))o_didAppear)(self, _cmd, animated);
 }
 static void f_setHdr(id self, SEL _cmd, NSString *value, NSString *field) {
     NSString *v = rewrite(value);
+    if (gFakeUUID && field && [field.lowercaseString containsString:@"device-id"]) v = gFakeUUID;
     dumpHeader(field, v);
     if (![v isEqual:value]) flog("rewrite header %s", field.UTF8String);
     ((void (*)(id, SEL, NSString *, NSString *))o_setHdr)(self, _cmd, v, field);
 }
 static void f_addHdr(id self, SEL _cmd, NSString *value, NSString *field) {
     NSString *v = rewrite(value);
+    if (gFakeUUID && field && [field.lowercaseString containsString:@"device-id"]) v = gFakeUUID;
     dumpHeader(field, v);
     if (![v isEqual:value]) flog("rewrite add-header %s", field.UTF8String);
     ((void (*)(id, SEL, NSString *, NSString *))o_addHdr)(self, _cmd, v, field);
@@ -140,6 +144,10 @@ static void f_setBody(id self, SEL _cmd, NSData *body) {
         NSString *s = [[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding];
         if (s) {
             NSString *r = rewrite(s);
+            if (gFakeUUID) {
+                NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"(\"(device_id|family_device_id)\"\\s*:\\s*\")[^\"]*(\")" options:0 error:nil];
+                if (re) r = [re stringByReplacingMatchesInString:r options:0 range:NSMakeRange(0,r.length) withTemplate:[NSString stringWithFormat:@"$1%@$3", gFakeUUID]];
+            }
             if (gSpoof) flog("POST2FA body = %s", redactBody(r).UTF8String);
             if (![r isEqual:s]) {
                 flog("rewrite HTTP body (%lu bytes)", (unsigned long)body.length);
@@ -191,7 +199,8 @@ static id pf_nil(id self, SEL _cmd) { return nil; }
 static long pf_zero(id self, SEL _cmd) { return 0; }
 
 __attribute__((constructor)) static void init31(void) {
-    flog("=== FakeOS v31 (no alert block; lazy regex; redacted post-2FA dump; model iPhone16,2; spoof after 2FA) bundle=%s ===",
+    gFakeUUID = [NSUUID UUID].UUIDString;
+    flog("=== FakeOS v32 (no alert block; lazy regex; redacted post-2FA dump; model iPhone16,2; spoof after 2FA) bundle=%s ===",
          NSBundle.mainBundle.bundleIdentifier.UTF8String);
     swizzle(UIDevice.class, @selector(systemVersion), (IMP)f_sysVer, &o_sysVer);
     swizzle(NSProcessInfo.class, @selector(operatingSystemVersion), (IMP)f_osVer, &o_osVer);
