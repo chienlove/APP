@@ -6807,7 +6807,7 @@ index 4a269788..b0715acb 100755
      static var errorDomain: String {
          let typeName = String(reflecting: Self.self) // "\(Self.self)" doesn't include module name, but String(reflecting:) does.
 -        let errorDomain = typeName.replacingOccurrences(of: "ErrorCode", with: "Error")
-+        let errorDomain = typeName.replacingOccurrences(of: "ErrorCode", with: L("Lỗi"))
++        let errorDomain = typeName.replacingOccurrences(of: "ErrorCode", with: "Error")
          return errorDomain
      }
  }
@@ -6820,10 +6820,10 @@ index f5e05f4c..5d795a7a 100644
          {
          case .failed:
 -            guard let exitCode else { return String(format: NSLocalizedString("%@ failed.", comment: ""), self.processName) }
-+            guard let exitCode else { return String(format: NSLocalizedString(L("%@ thất bại."), comment: ""), self.processName) }
++            guard let exitCode else { return String(format: NSLocalizedString("%@ thất bại.", comment: ""), self.processName) }
              
 -            let baseMessage = String(format: NSLocalizedString("%@ failed with code %@.", comment: ""), self.processName, NSNumber(value: exitCode))
-+            let baseMessage = String(format: NSLocalizedString(L("%@ thất bại với mã %@."), comment: ""), self.processName, NSNumber(value: exitCode))
++            let baseMessage = String(format: NSLocalizedString("%@ thất bại với mã %@.", comment: ""), self.processName, NSNumber(value: exitCode))
              guard let lastLine = self.lastOutputLine else { return baseMessage }
              
              let failureReason = baseMessage + " " + lastLine
@@ -6831,11 +6831,11 @@ index f5e05f4c..5d795a7a 100644
              
 -        case .timedOut: return String(format: NSLocalizedString("%@ timed out.", comment: ""), self.processName)
 -        case .terminated: return String(format: NSLocalizedString("%@ unexpectedly quit.", comment: ""), self.processName)
-+        case .timedOut: return String(format: NSLocalizedString(L("%@ đã hết thời gian chờ."), comment: ""), self.processName)
-+        case .terminated: return String(format: NSLocalizedString(L("%@ đã thoát bất ngờ."), comment: ""), self.processName)
++        case .timedOut: return String(format: NSLocalizedString("%@ đã hết thời gian chờ.", comment: ""), self.processName)
++        case .terminated: return String(format: NSLocalizedString("%@ đã thoát bất ngờ.", comment: ""), self.processName)
          case .unexpectedOutput:
 -            let baseMessage = String(format: NSLocalizedString("%@ returned unexpected output.", comment: ""), self.processName)
-+            let baseMessage = String(format: NSLocalizedString(L("%@ trả về kết quả không mong đợi."), comment: ""), self.processName)
++            let baseMessage = String(format: NSLocalizedString("%@ trả về kết quả không mong đợi.", comment: ""), self.processName)
              guard let lastLine = self.lastOutputLine else { return baseMessage }
              
              let failureReason = baseMessage + " " + lastLine
@@ -6845,8 +6845,8 @@ index f5e05f4c..5d795a7a 100644
      private var processName: String {
 -        guard let executableName = self.executableURL?.lastPathComponent else { return NSLocalizedString("The process", comment: "") }
 -        return String(format: NSLocalizedString("The process '%@'", comment: ""), executableName)
-+        guard let executableName = self.executableURL?.lastPathComponent else { return NSLocalizedString(L("Tiến trình"), comment: "") }
-+        return String(format: NSLocalizedString(L("Tiến trình '%@'"), comment: ""), executableName)
++        guard let executableName = self.executableURL?.lastPathComponent else { return NSLocalizedString("Tiến trình", comment: "") }
++        return String(format: NSLocalizedString("Tiến trình '%@'", comment: ""), executableName)
      }
      
      private var lastOutputLine: String? {
@@ -6868,16 +6868,16 @@ index 1b162bf0..419f36d4 100644
 -            case _ where key == ALTSourceLineErrorKey as String: keyName = NSLocalizedString("Source Line", comment: "")
 -            case NSUnderlyingErrorKey: keyName = NSLocalizedString("Underlying Error", comment: "")
 -            case NSMultipleUnderlyingErrorsKey: keyName = NSLocalizedString("Underlying Errors", comment: "")
-+            case NSDebugDescriptionErrorKey: keyName = NSLocalizedString(L("Mô tả gỡ lỗi"), comment: "")
-+            case NSLocalizedDescriptionKey: keyName = NSLocalizedString(L("Mô tả lỗi"), comment: "")
-+            case NSLocalizedFailureErrorKey: keyName = NSLocalizedString(L("Thất bại"), comment: "")
-+            case NSLocalizedFailureReasonErrorKey: keyName = NSLocalizedString(L("Lý do thất bại"), comment: "")
-+            case NSLocalizedRecoverySuggestionErrorKey: keyName = NSLocalizedString(L("Đề xuất khôi phục"), comment: "")
-+            case ALTLocalizedTitleErrorKey: keyName = NSLocalizedString(L("Tiêu đề"), comment: "")
-+            case _ where key == ALTSourceFileErrorKey as String: keyName = NSLocalizedString(L("Tệp nguồn"), comment: "")
-+            case _ where key == ALTSourceLineErrorKey as String: keyName = NSLocalizedString(L("Dòng nguồn"), comment: "")
-+            case NSUnderlyingErrorKey: keyName = NSLocalizedString(L("Lỗi nền"), comment: "")
-+            case NSMultipleUnderlyingErrorsKey: keyName = NSLocalizedString(L("Lỗi bên dưới"), comment: "")
++            case NSDebugDescriptionErrorKey: keyName = NSLocalizedString("Mô tả gỡ lỗi", comment: "")
++            case NSLocalizedDescriptionKey: keyName = NSLocalizedString("Mô tả lỗi", comment: "")
++            case NSLocalizedFailureErrorKey: keyName = NSLocalizedString("Thất bại", comment: "")
++            case NSLocalizedFailureReasonErrorKey: keyName = NSLocalizedString("Lý do thất bại", comment: "")
++            case NSLocalizedRecoverySuggestionErrorKey: keyName = NSLocalizedString("Đề xuất khôi phục", comment: "")
++            case ALTLocalizedTitleErrorKey: keyName = NSLocalizedString("Tiêu đề", comment: "")
++            case _ where key == ALTSourceFileErrorKey as String: keyName = NSLocalizedString("Tệp nguồn", comment: "")
++            case _ where key == ALTSourceLineErrorKey as String: keyName = NSLocalizedString("Dòng nguồn", comment: "")
++            case NSUnderlyingErrorKey: keyName = NSLocalizedString("Lỗi nền", comment: "")
++            case NSMultipleUnderlyingErrorsKey: keyName = NSLocalizedString("Lỗi bên dưới", comment: "")
              default: keyName = key
              }
  
