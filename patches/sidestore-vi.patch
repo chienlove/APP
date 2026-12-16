@@ -1206,6 +1206,43 @@ index 9eff0553..bffed356 100644
          let components = self.rawValue.components(separatedBy: ".")
          guard let rawName = components.last else { return nil }
          
+diff --git a/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json b/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
+index e9bf66f1..83c40612 100644
+--- a/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
++++ b/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
+@@ -1,20 +1,20 @@
+ {
+-  "colors" : [
++  "colors": [
+     {
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "250",
+-          "green" : "5",
+-          "red" : "164"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "25",
++          "green": "211",
++          "blue": "181",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     }
+   ],
+-  "info" : {
+-    "author" : "xcode",
+-    "version" : 1
++  "info": {
++    "author": "xcode",
++    "version": 1
+   }
+ }
 diff --git a/AltStore/Core/Types/AppSorting.swift b/AltStore/Core/Types/AppSorting.swift
 index e833236a..31f877bb 100644
 --- a/AltStore/Core/Types/AppSorting.swift
@@ -2285,6 +2322,338 @@ index f5fb958c..24c12906 100644
              config.textProperties.color = .white
              config.textProperties.font = .preferredFont(forTextStyle: .headline)
              config.textProperties.alignment = .center
+diff --git a/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
+index 1ea0e567..0867d7e9 100644
+--- a/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
++++ b/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
+@@ -1,38 +1,38 @@
+ {
+-  "info" : {
+-    "version" : 1,
+-    "author" : "xcode"
++  "info": {
++    "version": 1,
++    "author": "xcode"
+   },
+-  "colors" : [
++  "colors": [
+     {
+-      "idiom" : "universal",
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "red" : "1.000",
+-          "alpha" : "1.000",
+-          "blue" : "1.000",
+-          "green" : "1.000"
++      "idiom": "universal",
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       }
+     },
+     {
+-      "idiom" : "universal",
+-      "appearances" : [
++      "idiom": "universal",
++      "appearances": [
+         {
+-          "appearance" : "luminosity",
+-          "value" : "dark"
++          "appearance": "luminosity",
++          "value": "dark"
+         }
+       ],
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "red" : "28",
+-          "alpha" : "1.000",
+-          "blue" : "30",
+-          "green" : "28"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       }
+     }
+   ]
+-}
+\ No newline at end of file
++}
+diff --git a/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
+index 7245ab6c..c47cbf39 100644
+--- a/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
++++ b/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
+@@ -1,38 +1,38 @@
+ {
+-  "colors" : [
++  "colors": [
+     {
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "132",
+-          "green" : "128",
+-          "red" : "1"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     },
+     {
+-      "appearances" : [
++      "appearances": [
+         {
+-          "appearance" : "luminosity",
+-          "value" : "dark"
++          "appearance": "luminosity",
++          "value": "dark"
+         }
+       ],
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "103",
+-          "green" : "82",
+-          "red" : "2"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     }
+   ],
+-  "info" : {
+-    "author" : "xcode",
+-    "version" : 1
++  "info": {
++    "author": "xcode",
++    "version": 1
+   }
+ }
+diff --git a/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
+index 34596b2b..db9f5358 100644
+--- a/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
++++ b/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
+@@ -1,38 +1,38 @@
+ {
+-  "colors" : [
++  "colors": [
+     {
+-      "color" : {
+-        "color-space" : "display-p3",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "159",
+-          "green" : "180",
+-          "red" : "111"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "17",
++          "green": "28",
++          "blue": "51",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     },
+     {
+-      "appearances" : [
++      "appearances": [
+         {
+-          "appearance" : "luminosity",
+-          "value" : "dark"
++          "appearance": "luminosity",
++          "value": "dark"
+         }
+       ],
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "132",
+-          "green" : "128",
+-          "red" : "1"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "17",
++          "green": "28",
++          "blue": "51",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     }
+   ],
+-  "info" : {
+-    "author" : "xcode",
+-    "version" : 1
++  "info": {
++    "author": "xcode",
++    "version": 1
+   }
+ }
+diff --git a/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
+index 262221ad..c47cbf39 100644
+--- a/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
++++ b/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
+@@ -1,38 +1,38 @@
+ {
+-  "colors" : [
++  "colors": [
+     {
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "175",
+-          "green" : "4",
+-          "red" : "115"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     },
+     {
+-      "appearances" : [
++      "appearances": [
+         {
+-          "appearance" : "luminosity",
+-          "value" : "dark"
++          "appearance": "luminosity",
++          "value": "dark"
+         }
+       ],
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "150",
+-          "green" : "3",
+-          "red" : "99"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     }
+   ],
+-  "info" : {
+-    "author" : "xcode",
+-    "version" : 1
++  "info": {
++    "author": "xcode",
++    "version": 1
+   }
+ }
+diff --git a/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
+index aa43dd15..f4702161 100644
+--- a/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
++++ b/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
+@@ -1,38 +1,38 @@
+ {
+-  "colors" : [
++  "colors": [
+     {
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "150",
+-          "green" : "3",
+-          "red" : "99"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "30",
++          "green": "42",
++          "blue": "61",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     },
+     {
+-      "appearances" : [
++      "appearances": [
+         {
+-          "appearance" : "luminosity",
+-          "value" : "dark"
++          "appearance": "luminosity",
++          "value": "dark"
+         }
+       ],
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "175",
+-          "green" : "4",
+-          "red" : "115"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "30",
++          "green": "42",
++          "blue": "61",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     }
+   ],
+-  "info" : {
+-    "author" : "xcode",
+-    "version" : 1
++  "info": {
++    "author": "xcode",
++    "version": 1
+   }
+ }
 diff --git a/AltStore/Settings/AboutPatreonHeaderView.xib b/AltStore/Settings/AboutPatreonHeaderView.xib
 index 7f6fd2c6..ce399598 100644
 --- a/AltStore/Settings/AboutPatreonHeaderView.xib
@@ -3247,7 +3616,7 @@ index fa93d7bd..02d768f9 100644
                                      </state>
                                  </button>
 diff --git a/AltStore/Settings/SettingsViewController.swift b/AltStore/Settings/SettingsViewController.swift
-index 6b7a4c28..3b85e970 100644
+index 6b7a4c28..efdc13a0 100644
 --- a/AltStore/Settings/SettingsViewController.swift
 +++ b/AltStore/Settings/SettingsViewController.swift
 @@ -503,48 +503,48 @@ private extension SettingsViewController
@@ -3309,7 +3678,7 @@ index 6b7a4c28..3b85e970 100644
              }
              
              
-@@ -554,23 +554,23 @@ private extension SettingsViewController
+@@ -554,30 +554,30 @@ private extension SettingsViewController
          case .techyThings:
              if isHeader
              {
@@ -3338,6 +3707,15 @@ index 6b7a4c28..3b85e970 100644
              }
              else
              {
+                 settingsHeaderFooterView.secondaryLabel.text = NSLocalizedString(
+                     """
+-                    Opt in for beta testing to receive regular updates and early previews of upcoming releases.\n
+-                    Please note that these builds are experimental and may be unstable or break unexpectedly.
++                    Đăng ký thử nghiệm beta để nhận bản cập nhật thường xuyên và xem trước các bản phát hành sắp tới.\n
++                    Lưu ý các bản dựng này mang tính thử nghiệm, có thể không ổn định hoặc gặp lỗi bất ngờ.
+                     """,
+                     comment: ""
+                 )
 @@ -586,7 +586,7 @@ private extension SettingsViewController
  
              
@@ -5004,6 +5382,22 @@ index 1b162bf0..a7497e56 100644
                  // Do NOT return provider(NSLocalizedFailureReason), which might be unexpectedly nil if unrecognized error code.
                  return nsError.localizedFailureReason
  
+diff --git a/Shared/Extensions/UIColor+AltStore.swift b/Shared/Extensions/UIColor+AltStore.swift
+index d794801e..44f7f7cd 100644
+--- a/Shared/Extensions/UIColor+AltStore.swift
++++ b/Shared/Extensions/UIColor+AltStore.swift
+@@ -33,7 +33,11 @@ public extension UIColor
+     static let altBackground = namedColor("Background")!
+ 
+     static var settingsBackground: UIColor {
++        #if WIDGET_EXTENSION
+         return namedColor("SettingsBackground")!
++        #else
++        return ThemeManager.shared.backgroundColor
++        #endif
+     }
+ 
+     static var settingsHighlighted: UIColor {
 diff --git a/SideBackup/BackupEngine.swift b/SideBackup/BackupEngine.swift
 index de730413..2ffbf105 100755
 --- a/SideBackup/BackupEngine.swift
@@ -5665,6 +6059,42 @@ index 01c946f5..4423745a 100644
              toastView.show(in: window)
          }
      }
+diff --git a/SideStore/Core/Theme/ThemeManager.swift b/SideStore/Core/Theme/ThemeManager.swift
+index 7112193c..8da704b3 100644
+--- a/SideStore/Core/Theme/ThemeManager.swift
++++ b/SideStore/Core/Theme/ThemeManager.swift
+@@ -34,6 +34,19 @@ public final class ThemeManager: ObservableObject {
+     public static let themeDidChangeNotification = Notification.Name("SideStoreThemeDidChangeNotification")
+ 
+     private static let userDefaultsKey = "userCustomThemeHex"
++    private static let backgroundKey = "userCustomBackgroundHex"
++    public static let backgroundPresets: [ThemePreset] = [
++        ThemePreset(id: "navy", name: "Navy tối", hex: "#0B1226"),
++        ThemePreset(id: "midnight", name: "Đêm xanh", hex: "#071A2F"),
++        ThemePreset(id: "slate", name: "Xám xanh đậm", hex: "#1E2A3D"),
++        ThemePreset(id: "tealDark", name: "Ngọc đậm", hex: "#062A2A"),
++        ThemePreset(id: "purple", name: "Tím SideStore", hex: "#630396"),
++        ThemePreset(id: "black", name: "Đen", hex: "#000000"),
++        ThemePreset(id: "warmDark", name: "Nâu ấm tối", hex: "#211812")
++    ]
++    @Published public var backgroundColor: UIColor {
++        didSet { UserDefaults.standard.set(backgroundColor.hexString, forKey: Self.backgroundKey) }
++    }
+ 
+     @Published public var primaryColor: UIColor {
+         didSet {
+@@ -48,6 +61,11 @@ public final class ThemeManager: ObservableObject {
+     }
+ 
+     private init() {
++        if let bg = UserDefaults.standard.string(forKey: Self.backgroundKey), let c = UIColor(hex: bg) {
++            self.backgroundColor = c
++        } else {
++            self.backgroundColor = UIColor(hex: "#0B1226")!
++        }
+         if let hex = UserDefaults.standard.string(forKey: Self.userDefaultsKey),
+            let color = UIColor(hex: hex) {
+             self.primaryColor = color
 diff --git a/SideStore/Core/tvOS/SideStoreTopShelfProvider.swift b/SideStore/Core/tvOS/SideStoreTopShelfProvider.swift
 index ed6c8e61..438b650c 100644
 --- a/SideStore/Core/tvOS/SideStoreTopShelfProvider.swift
@@ -14469,10 +14899,19 @@ index 60f66e65..e21f8c8d 100644
          }
          #endif
 diff --git a/SideStore/Views/Settings/Advanced/UserCustomizations/ThemePickerView.swift b/SideStore/Views/Settings/Advanced/UserCustomizations/ThemePickerView.swift
-index 0691ee87..8cb0bbe2 100644
+index 0691ee87..cefa88f4 100644
 --- a/SideStore/Views/Settings/Advanced/UserCustomizations/ThemePickerView.swift
 +++ b/SideStore/Views/Settings/Advanced/UserCustomizations/ThemePickerView.swift
-@@ -42,7 +42,7 @@ struct ThemePickerView: View {
+@@ -30,6 +30,8 @@ struct ThemePickerView: View {
+ 
+                 // Section 3: PRESET THEME PALETTES
+                 presetsSection
++                backgroundSection
++                languageSection
+ 
+                 // Section 4: PRECISE COLOR METRICS
+                 metricsSection
+@@ -42,7 +44,7 @@ struct ThemePickerView: View {
              .padding(.bottom, 32)
          }
          .background(Color(uiColor: .settingsBackground).ignoresSafeArea())
@@ -14481,7 +14920,7 @@ index 0691ee87..8cb0bbe2 100644
          #if !os(tvOS)
          .navigationBarTitleDisplayMode(.inline)
          #endif
-@@ -53,7 +53,7 @@ struct ThemePickerView: View {
+@@ -53,7 +55,7 @@ struct ThemePickerView: View {
  
      private var previewSection: some View {
          VStack(alignment: .leading, spacing: 8) {
@@ -14490,7 +14929,7 @@ index 0691ee87..8cb0bbe2 100644
                  .font(.system(size: 13, weight: .semibold))
                  .foregroundColor(Color.white.opacity(0.6))
                  .padding(.horizontal, 16)
-@@ -64,14 +64,14 @@ struct ThemePickerView: View {
+@@ -64,14 +66,14 @@ struct ThemePickerView: View {
                          Text("SideStore")
                              .font(.system(size: 18, weight: .bold))
                              .foregroundColor(.white)
@@ -14507,7 +14946,7 @@ index 0691ee87..8cb0bbe2 100644
                          .font(.system(size: 13, weight: .bold))
                          .foregroundColor(.white)
                          .padding(.horizontal, 16)
-@@ -93,7 +93,7 @@ struct ThemePickerView: View {
+@@ -93,7 +95,7 @@ struct ThemePickerView: View {
                  .frame(height: 6)
                  
                  HStack {
@@ -14516,7 +14955,7 @@ index 0691ee87..8cb0bbe2 100644
                          .font(.system(size: 13, weight: .medium))
                          .foregroundColor(Color.white.opacity(0.7))
                      Spacer()
-@@ -111,14 +111,14 @@ struct ThemePickerView: View {
+@@ -111,14 +113,14 @@ struct ThemePickerView: View {
      #if !os(tvOS)
      private var colorWheelSection: some View {
          VStack(alignment: .leading, spacing: 8) {
@@ -14533,7 +14972,7 @@ index 0691ee87..8cb0bbe2 100644
                          .font(.system(size: 17, weight: .bold))
                          .foregroundColor(.white)
                      Spacer()
-@@ -140,7 +140,7 @@ struct ThemePickerView: View {
+@@ -140,7 +142,7 @@ struct ThemePickerView: View {
  
      private var presetsSection: some View {
          VStack(alignment: .leading, spacing: 8) {
@@ -14542,7 +14981,55 @@ index 0691ee87..8cb0bbe2 100644
                  .font(.system(size: 13, weight: .semibold))
                  .foregroundColor(Color.white.opacity(0.6))
                  .padding(.horizontal, 16)
-@@ -210,7 +210,7 @@ struct ThemePickerView: View {
+@@ -204,13 +206,55 @@ struct ThemePickerView: View {
+         }
+     }
+ 
++    private var backgroundSection: some View {
++        VStack(alignment: .leading, spacing: 8) {
++            Text("THEME NỀN").font(.system(size: 13, weight: .semibold)).foregroundColor(Color.white.opacity(0.6)).padding(.horizontal, 16)
++            VStack(spacing: 0) {
++                ForEach(ThemeManager.backgroundPresets) { preset in
++                    SwiftUI.Button(action: { themeManager.backgroundColor = preset.color }) {
++                        HStack {
++                            Circle().fill(Color(uiColor: preset.color)).frame(width: 24, height: 24).overlay(Circle().stroke(Color.white.opacity(0.4), lineWidth: 1))
++                            Text(preset.name).font(.system(size: 16, weight: .semibold)).foregroundColor(.white).padding(.leading, 8)
++                            Spacer(); Text(preset.hex).font(.system(size: 14, design: .monospaced)).foregroundColor(Color.white.opacity(0.6))
++                            if themeManager.backgroundColor.hexString.uppercased() == preset.hex.uppercased() {
++                                Image(systemName: "checkmark").foregroundColor(selectedColor).padding(.leading, 8)
++                            }
++                        }.padding(.horizontal, 16).padding(.vertical, 12)
++                    }
++                }
++            }.background(Color.settingsRowBackground).cornerRadius(14)
++            Text("Đổi theme nền xong, đóng và mở lại SideStore để áp dụng toàn bộ.").font(.system(size: 13)).foregroundColor(Color.white.opacity(0.6)).padding(.horizontal, 16)
++        }
++    }
++    private var languageSection: some View {
++        VStack(alignment: .leading, spacing: 8) {
++            Text("NGÔN NGỮ / LANGUAGE").font(.system(size: 13, weight: .semibold)).foregroundColor(Color.white.opacity(0.6)).padding(.horizontal, 16)
++            VStack(spacing: 0) {
++                ForEach([("vi", "Tiếng Việt"), ("en", "English")], id: \.0) { code, name in
++                    SwiftUI.Button(action: {
++                        UserDefaults.standard.set(code, forKey: "appLanguage")
++                        UserDefaults.standard.set([code], forKey: "AppleLanguages")
++                    }) {
++                        HStack {
++                            Text(name).font(.system(size: 16, weight: .semibold)).foregroundColor(.white)
++                            Spacer()
++                            if (UserDefaults.standard.string(forKey: "appLanguage") ?? "vi") == code {
++                                Image(systemName: "checkmark").foregroundColor(selectedColor)
++                            }
++                        }.padding(.horizontal, 16).padding(.vertical, 12)
++                    }
++                }
++            }.background(Color.settingsRowBackground).cornerRadius(14)
++            Text("Mặc định Tiếng Việt. Đổi ngôn ngữ xong, đóng và mở lại SideStore.").font(.system(size: 13)).foregroundColor(Color.white.opacity(0.6)).padding(.horizontal, 16)
++        }
++    }
+     private var metricsSection: some View {
+         let uiColor = UIColor(selectedColor)
+         let rgb = uiColor.rgbComponents
          let hsl = uiColor.hslComponents
  
          return VStack(alignment: .leading, spacing: 8) {
@@ -14551,7 +15038,7 @@ index 0691ee87..8cb0bbe2 100644
                  .font(.system(size: 13, weight: .semibold))
                  .foregroundColor(Color.white.opacity(0.6))
                  .padding(.horizontal, 16)
-@@ -234,7 +234,7 @@ struct ThemePickerView: View {
+@@ -234,7 +278,7 @@ struct ThemePickerView: View {
          }) {
              HStack {
                  Spacer()
@@ -16810,372 +17297,3 @@ index d845937e..79254734 100644
      }
      
      private var loadTask: Task<Void, Never>?
-diff --git a/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json b/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
-index e9bf66f1..83c40612 100644
---- a/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
-+++ b/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
-@@ -1,20 +1,20 @@
- {
--  "colors" : [
-+  "colors": [
-     {
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "250",
--          "green" : "5",
--          "red" : "164"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "25",
-+          "green": "211",
-+          "blue": "181",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     }
-   ],
--  "info" : {
--    "author" : "xcode",
--    "version" : 1
-+  "info": {
-+    "author": "xcode",
-+    "version": 1
-   }
- }
-diff --git a/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
-index 1ea0e567..0867d7e9 100644
---- a/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
-+++ b/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
-@@ -1,38 +1,38 @@
- {
--  "info" : {
--    "version" : 1,
--    "author" : "xcode"
-+  "info": {
-+    "version": 1,
-+    "author": "xcode"
-   },
--  "colors" : [
-+  "colors": [
-     {
--      "idiom" : "universal",
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "red" : "1.000",
--          "alpha" : "1.000",
--          "blue" : "1.000",
--          "green" : "1.000"
-+      "idiom": "universal",
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       }
-     },
-     {
--      "idiom" : "universal",
--      "appearances" : [
-+      "idiom": "universal",
-+      "appearances": [
-         {
--          "appearance" : "luminosity",
--          "value" : "dark"
-+          "appearance": "luminosity",
-+          "value": "dark"
-         }
-       ],
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "red" : "28",
--          "alpha" : "1.000",
--          "blue" : "30",
--          "green" : "28"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       }
-     }
-   ]
--}
-\ No newline at end of file
-+}
-diff --git a/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
-index 7245ab6c..c47cbf39 100644
---- a/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
-+++ b/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
-@@ -1,38 +1,38 @@
- {
--  "colors" : [
-+  "colors": [
-     {
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "132",
--          "green" : "128",
--          "red" : "1"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     },
-     {
--      "appearances" : [
-+      "appearances": [
-         {
--          "appearance" : "luminosity",
--          "value" : "dark"
-+          "appearance": "luminosity",
-+          "value": "dark"
-         }
-       ],
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "103",
--          "green" : "82",
--          "red" : "2"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     }
-   ],
--  "info" : {
--    "author" : "xcode",
--    "version" : 1
-+  "info": {
-+    "author": "xcode",
-+    "version": 1
-   }
- }
-diff --git a/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
-index 34596b2b..db9f5358 100644
---- a/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
-+++ b/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
-@@ -1,38 +1,38 @@
- {
--  "colors" : [
-+  "colors": [
-     {
--      "color" : {
--        "color-space" : "display-p3",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "159",
--          "green" : "180",
--          "red" : "111"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "17",
-+          "green": "28",
-+          "blue": "51",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     },
-     {
--      "appearances" : [
-+      "appearances": [
-         {
--          "appearance" : "luminosity",
--          "value" : "dark"
-+          "appearance": "luminosity",
-+          "value": "dark"
-         }
-       ],
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "132",
--          "green" : "128",
--          "red" : "1"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "17",
-+          "green": "28",
-+          "blue": "51",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     }
-   ],
--  "info" : {
--    "author" : "xcode",
--    "version" : 1
-+  "info": {
-+    "author": "xcode",
-+    "version": 1
-   }
- }
-diff --git a/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
-index 262221ad..c47cbf39 100644
---- a/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
-+++ b/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
-@@ -1,38 +1,38 @@
- {
--  "colors" : [
-+  "colors": [
-     {
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "175",
--          "green" : "4",
--          "red" : "115"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     },
-     {
--      "appearances" : [
-+      "appearances": [
-         {
--          "appearance" : "luminosity",
--          "value" : "dark"
-+          "appearance": "luminosity",
-+          "value": "dark"
-         }
-       ],
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "150",
--          "green" : "3",
--          "red" : "99"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     }
-   ],
--  "info" : {
--    "author" : "xcode",
--    "version" : 1
-+  "info": {
-+    "author": "xcode",
-+    "version": 1
-   }
- }
-diff --git a/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
-index aa43dd15..f4702161 100644
---- a/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
-+++ b/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
-@@ -1,38 +1,38 @@
- {
--  "colors" : [
-+  "colors": [
-     {
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "150",
--          "green" : "3",
--          "red" : "99"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "30",
-+          "green": "42",
-+          "blue": "61",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     },
-     {
--      "appearances" : [
-+      "appearances": [
-         {
--          "appearance" : "luminosity",
--          "value" : "dark"
-+          "appearance": "luminosity",
-+          "value": "dark"
-         }
-       ],
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "175",
--          "green" : "4",
--          "red" : "115"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "30",
-+          "green": "42",
-+          "blue": "61",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     }
-   ],
--  "info" : {
--    "author" : "xcode",
--    "version" : 1
-+  "info": {
-+    "author": "xcode",
-+    "version": 1
-   }
- }
