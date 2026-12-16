@@ -1,4 +1,4 @@
-# SideStore vi4.5 viet-hoa-only rebuild2 2026-12-16 (Chien Love credit, no navy/theme/language-switch)
+# SideStore vi4.5 viet-hoa-only rebuild3 2026-12-16 (Chien Love credit, no navy/theme/language-switch)
 all:
 	set -euo pipefail; \
 	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
