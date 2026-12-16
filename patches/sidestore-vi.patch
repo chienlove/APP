@@ -1,8 +1,16 @@
 diff --git a/AltStore/App Detail/AppContentViewController.swift b/AltStore/App Detail/AppContentViewController.swift
-index ae9b307f..af91ad4b 100644
+index ae9b307f..2d9436e3 100644
 --- a/AltStore/App Detail/AppContentViewController.swift	
 +++ b/AltStore/App Detail/AppContentViewController.swift	
-@@ -65,7 +65,7 @@ final class AppContentViewController: UITableViewController
+@@ -29,6 +29,7 @@ final class AppContentViewController: UITableViewController
+ //     private lazy var screenshotsDataSource = self.makeScreenshotsDataSource()
+     private lazy var dateFormatter: DateFormatter = {
+         let dateFormatter = DateFormatter()
++        dateFormatter.locale = AppLanguage.locale
+         dateFormatter.dateStyle = .medium
+         dateFormatter.timeStyle = .none
+         return dateFormatter
+@@ -65,7 +66,7 @@ final class AppContentViewController: UITableViewController
          
          if let version = self.app.latestAvailableVersion {
              self.versionDescriptionTextView.text = version.localizedDescription ?? "nil"
@@ -12,7 +20,7 @@ index ae9b307f..af91ad4b 100644
              self.sizeLabel.text = ByteCountFormatter.string(fromByteCount: version.size, countStyle: .file)
          } else {
 diff --git a/AltStore/App Detail/AppDetailCollectionViewController.swift b/AltStore/App Detail/AppDetailCollectionViewController.swift
-index 3b71b10f..a0459b08 100644
+index 3b71b10f..6db81d7d 100644
 --- a/AltStore/App Detail/AppDetailCollectionViewController.swift	
 +++ b/AltStore/App Detail/AppDetailCollectionViewController.swift	
 @@ -123,10 +123,10 @@ class AppDetailCollectionViewController: UICollectionViewController
@@ -34,8 +42,8 @@ index 3b71b10f..a0459b08 100644
              cell.contentConfiguration = UIHostingConfiguration {
 -                AppPermissionsCard(title: "Privacy",
 -                                   description: "\(self.app.name) may request access to the following:",
-+                AppPermissionsCard(title: LocalizedStringKey(L("Quyền riêng tư")),
-+                                   description: LocalizedStringKey(L("\(self.app.name) có thể yêu cầu truy cập những mục sau:")),
++                AppPermissionsCard(title: L("Quyền riêng tư"),
++                                   description: L("\(self.app.name) có thể yêu cầu truy cập những mục sau:"),
                                     tintColor: Color(uiColor: self.app.tintColor ?? .altPrimary),
                                     permissions: self.privacyPermissions)
              }
@@ -49,7 +57,7 @@ index 3b71b10f..a0459b08 100644
          self.present(alertController, animated: true)
      }
 diff --git a/AltStore/App Detail/AppPermissionsCard.swift b/AltStore/App Detail/AppPermissionsCard.swift
-index a478172f..31afe238 100644
+index a478172f..4c434d55 100644
 --- a/AltStore/App Detail/AppPermissionsCard.swift	
 +++ b/AltStore/App Detail/AppPermissionsCard.swift	
 @@ -93,7 +93,7 @@ struct AppPermissionsCard<Permission: AppPermissionProtocol>: View
@@ -67,8 +75,8 @@ index a478172f..31afe238 100644
          return ForEach(1...8, id: \.self) { index in
 -                AppPermissionsCard(title: "Privacy",
 -                                   description: "Delta may request access to the following:",
-+                AppPermissionsCard(title: LocalizedStringKey(L("Quyền riêng tư")),
-+                                   description: LocalizedStringKey(L("Delta có thể yêu cầu truy cập những mục sau:")),
++                AppPermissionsCard(title: L("Quyền riêng tư"),
++                                   description: L("Delta có thể yêu cầu truy cập những mục sau:"),
                                     tintColor: tintColor,
                                     permissions: Array(appPermissions.prefix(index)))
                      .frame(width: 350)
@@ -76,8 +84,8 @@ index a478172f..31afe238 100644
  
 -                AppPermissionsCard(title: "Privacy",
 -                                   description: "Delta may request access to the following:",
-+                AppPermissionsCard(title: LocalizedStringKey(L("Quyền riêng tư")),
-+                                   description: LocalizedStringKey(L("Delta có thể yêu cầu truy cập những mục sau:")),
++                AppPermissionsCard(title: L("Quyền riêng tư"),
++                                   description: L("Delta có thể yêu cầu truy cập những mục sau:"),
                                     tintColor: tintColor,
                                     permissions: Array(appPermissions.prefix(index)),
                                     selectedPermission: appPermissions.first)
@@ -730,7 +738,7 @@ index 35bea811..e338cbbc 100644
          
          self.navigationItem.rightBarButtonItems = [sortButton]
 diff --git a/AltStore/Browse/FeaturedViewController.swift b/AltStore/Browse/FeaturedViewController.swift
-index cd546f20..242a7604 100644
+index cd546f20..9763ab9c 100644
 --- a/AltStore/Browse/FeaturedViewController.swift
 +++ b/AltStore/Browse/FeaturedViewController.swift
 @@ -66,7 +66,7 @@ class FeaturedViewController: UICollectionViewController
@@ -742,7 +750,15 @@ index cd546f20..242a7604 100644
          
          let layout = Self.makeLayout()
          self.collectionView.collectionViewLayout = layout
-@@ -297,7 +297,7 @@ private extension FeaturedViewController
+@@ -96,6 +96,7 @@ class FeaturedViewController: UICollectionViewController
+         self.searchController = UISearchController(searchResultsController: self.searchBrowseViewController)
+         self.searchController.searchResultsUpdater = self
+         self.searchController.obscuresBackgroundDuringPresentation = false
++        self.searchController.searchBar.placeholder = L("Tìm kiếm")
+         
+         #if !os(tvOS)
+         self.navigationItem.searchController = self.searchController
+@@ -297,7 +298,7 @@ private extension FeaturedViewController
          let unknownDataSource = FetchedResultsCollectionViewDataSource<StoreApp>(fetchedResultsController: unknownController)
          unknownDataSource.liveFetchLimit = 1
          
@@ -751,7 +767,7 @@ index cd546f20..242a7604 100644
          let dataSource = CompositeCollectionViewDataSource<StoreApp>(dataSources: [knownDataSource, unknownDataSource])
          dataSource.shouldFlattenSections = true // Combine into single section, with one StoreApp per category.
          dataSource.cellIdentifierHandler = { _ in ReuseID.category.rawValue }
-@@ -543,7 +543,7 @@ extension FeaturedViewController
+@@ -543,7 +544,7 @@ extension FeaturedViewController
              let storeApp = self.dataSource.item(at: indexPath)
              
              var content = UIListContentConfiguration.plainHeader()
@@ -760,7 +776,7 @@ index cd546f20..242a7604 100644
              content.textProperties.numberOfLines = 1
              
              content.directionalLayoutMargins.leading = 0
-@@ -598,9 +598,9 @@ extension FeaturedViewController
+@@ -598,9 +599,9 @@ extension FeaturedViewController
              
              switch section
              {
@@ -773,7 +789,7 @@ index cd546f20..242a7604 100644
              default: break
              }
              
-@@ -618,7 +618,7 @@ extension FeaturedViewController
+@@ -618,7 +619,7 @@ extension FeaturedViewController
              
              buttonView.tintColor = storeApp.source?.effectiveTintColor?.adjustedForDisplay ?? .altPrimary
              
@@ -897,10 +913,28 @@ index 58efa83f..8474d2a9 100644
          self.addSubview(self.moreButton)
          
 diff --git a/AltStore/Components/PillButton.swift b/AltStore/Components/PillButton.swift
-index 220655de..88b2a7e8 100644
+index 220655de..affd427c 100644
 --- a/AltStore/Components/PillButton.swift
 +++ b/AltStore/Components/PillButton.swift
-@@ -282,14 +282,14 @@ extension PillButton {
+@@ -168,6 +168,8 @@ class PillButton: UIButton
+     
+     private let dateComponentsFormatter: DateComponentsFormatter = {
+         let dateComponentsFormatter = DateComponentsFormatter()
++        dateComponentsFormatter.calendar = Calendar(identifier: .gregorian)
++        dateComponentsFormatter.calendar?.locale = AppLanguage.locale
+         dateComponentsFormatter.zeroFormattingBehavior = [.pad]
+         dateComponentsFormatter.collapsesLargestUnit = false
+         return dateComponentsFormatter
+@@ -250,6 +252,8 @@ extension PillButton {
+             self.setDisplayState(.expired)
+         } else {
+             let formatter = DateComponentsFormatter()
++            formatter.calendar = Calendar(identifier: .gregorian)
++            formatter.calendar?.locale = AppLanguage.locale
+             formatter.unitsStyle = .full
+             formatter.allowedUnits = [.day, .hour, .minute]
+             formatter.maximumUnitCount = 1
+@@ -282,14 +286,14 @@ extension PillButton {
              self.tintColor = .refreshRed
              self.borderColor = nil
              self.borderWidth = 0
@@ -917,7 +951,7 @@ index 220655de..88b2a7e8 100644
              
          case .active(let title, let daysRemaining):
              self.setTitle(title.uppercased(), for: .normal)
-@@ -410,7 +410,7 @@ private extension PillButton
+@@ -410,7 +414,7 @@ private extension PillButton
              self.dateComponentsFormatter.allowedUnits = [.day]
              
              let numberOfDays = endDate.numberOfCalendarDays(since: startDate)
@@ -970,11 +1004,39 @@ index a53e4064..0cc942fa 100644
                          </button>
                      </subviews>
                      <edgeInsets key="layoutMargins" top="14" left="14" bottom="14" right="12"/>
+diff --git a/AltStore/Core/DataSources/CellContentDataSource.swift b/AltStore/Core/DataSources/CellContentDataSource.swift
+index cab5e2ec..2971c6ce 100644
+--- a/AltStore/Core/DataSources/CellContentDataSource.swift
++++ b/AltStore/Core/DataSources/CellContentDataSource.swift
+@@ -122,6 +122,7 @@ open class CellContentDataSource<ContentType, CellType: UIView & CellContentCell
+         let controller = UISearchController(searchResultsController: nil)
+         controller.obscuresBackgroundDuringPresentation = false
+         controller.searchResultsUpdater = self
++        controller.searchBar.placeholder = L("Tìm kiếm")
+         return controller
+     }()
+ 
 diff --git a/AltStore/Core/Extensions/Date+RelativeDate.swift b/AltStore/Core/Extensions/Date+RelativeDate.swift
-index 17d34d7a..dc580f23 100644
+index 17d34d7a..94cb25f4 100644
 --- a/AltStore/Core/Extensions/Date+RelativeDate.swift
 +++ b/AltStore/Core/Extensions/Date+RelativeDate.swift
-@@ -40,8 +40,8 @@ public extension Date
+@@ -12,6 +12,7 @@ public extension Date
+ {
+     static let shortDateFormatter: DateFormatter = {
+         let dateFormatter = DateFormatter()
++        dateFormatter.locale = AppLanguage.locale
+         dateFormatter.dateStyle = .short
+         dateFormatter.timeStyle = .none
+         return dateFormatter
+@@ -19,6 +20,7 @@ public extension Date
+     
+     static let mediumDateFormatter: DateFormatter = {
+         let dateFormatter = DateFormatter()
++        dateFormatter.locale = AppLanguage.locale
+         dateFormatter.dateStyle = .medium
+         dateFormatter.timeStyle = .none
+         return dateFormatter
+@@ -40,8 +42,8 @@ public extension Date
          
          switch numberOfDays
          {
@@ -1226,43 +1288,6 @@ index 9eff0553..2d03ff62 100644
          let components = self.rawValue.components(separatedBy: ".")
          guard let rawName = components.last else { return nil }
          
-diff --git a/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json b/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
-index e9bf66f1..83c40612 100644
---- a/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
-+++ b/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
-@@ -1,20 +1,20 @@
- {
--  "colors" : [
-+  "colors": [
-     {
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "250",
--          "green" : "5",
--          "red" : "164"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "25",
-+          "green": "211",
-+          "blue": "181",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     }
-   ],
--  "info" : {
--    "author" : "xcode",
--    "version" : 1
-+  "info": {
-+    "author": "xcode",
-+    "version": 1
-   }
- }
 diff --git a/AltStore/Core/Types/AppSorting.swift b/AltStore/Core/Types/AppSorting.swift
 index e833236a..7eb9a2f9 100644
 --- a/AltStore/Core/Types/AppSorting.swift
@@ -1335,7 +1360,7 @@ index f750f9e4..59e7cb31 100644
      }
  }
 diff --git a/AltStore/Intents/App Intents/AppShortcuts.swift b/AltStore/Intents/App Intents/AppShortcuts.swift
-index 07650226..351ca4dc 100644
+index 07650226..cfa13c1a 100644
 --- a/AltStore/Intents/App Intents/AppShortcuts.swift	
 +++ b/AltStore/Intents/App Intents/AppShortcuts.swift	
 @@ -19,7 +19,7 @@ public struct ShortcutsProvider: AppShortcutsProvider
@@ -1343,12 +1368,12 @@ index 07650226..351ca4dc 100644
                          "Refresh apps with \(.applicationName)",
                      ],
 -                    shortTitle: "Refresh All Apps",
-+                    shortTitle: "Gia hạn tất cả ứng dụng",
++                    shortTitle: L("Gia hạn tất cả ứng dụng"),
                      systemImageName: "arrow.triangle.2.circlepath")
  
          AppShortcut(intent: InstallIPAIntent(),
 diff --git a/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift b/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift
-index 11b9bfb6..c76871df 100644
+index 11b9bfb6..e82e669d 100644
 --- a/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift	
 +++ b/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift	
 @@ -39,7 +39,7 @@ struct InstallIPAIntent: AppIntent, ProgressReportingIntent
@@ -1356,7 +1381,7 @@ index 11b9bfb6..c76871df 100644
      static var openAppWhenRun = false
  
 -    @Parameter(title: "IPA File")
-+    @Parameter(title: "Tệp IPA")
++    @Parameter(title: L("Tệp IPA"))
      var ipaFile: IntentFile
  
      static var parameterSummary: some ParameterSummary {
@@ -1365,19 +1390,19 @@ index 11b9bfb6..c76871df 100644
      static let intentClassName = "RefreshAllIntent"
      
 -    static var title: LocalizedStringResource = "Refresh All Apps"
-+    static var title: LocalizedStringResource = "Gia hạn tất cả ứng dụng"
++    static var title: LocalizedStringResource = L("Gia hạn tất cả ứng dụng")
      static var description = IntentDescription("Refreshes your sideloaded apps to prevent them from expiring.")
      
      static var parameterSummary: some ParameterSummary {
 -        Summary("Refresh All Apps")
-+        Summary("Gia hạn tất cả ứng dụng")
++        Summary(L("Gia hạn tất cả ứng dụng"))
      }
      
      static var predictionConfiguration: some IntentPredictionConfiguration {
          IntentPrediction {
              DisplayRepresentation(
 -                title: "Refresh All Apps",
-+                title: "Gia hạn tất cả ứng dụng",
++                title: L("Gia hạn tất cả ứng dụng"),
                  subtitle: ""
              )
          }
@@ -1386,7 +1411,7 @@ index 11b9bfb6..c76871df 100644
              }
              
 -            return .result(dialog: "All apps have been refreshed.")
-+            return .result(dialog: "Tất cả ứng dụng đã được gia hạn.")
++            return .result(dialog: L("Tất cả ứng dụng đã được gia hạn."))
          }
          catch
          {
@@ -2342,338 +2367,6 @@ index f5fb958c..a6c3a236 100644
              config.textProperties.color = .white
              config.textProperties.font = .preferredFont(forTextStyle: .headline)
              config.textProperties.alignment = .center
-diff --git a/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
-index 1ea0e567..0867d7e9 100644
---- a/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
-+++ b/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
-@@ -1,38 +1,38 @@
- {
--  "info" : {
--    "version" : 1,
--    "author" : "xcode"
-+  "info": {
-+    "version": 1,
-+    "author": "xcode"
-   },
--  "colors" : [
-+  "colors": [
-     {
--      "idiom" : "universal",
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "red" : "1.000",
--          "alpha" : "1.000",
--          "blue" : "1.000",
--          "green" : "1.000"
-+      "idiom": "universal",
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       }
-     },
-     {
--      "idiom" : "universal",
--      "appearances" : [
-+      "idiom": "universal",
-+      "appearances": [
-         {
--          "appearance" : "luminosity",
--          "value" : "dark"
-+          "appearance": "luminosity",
-+          "value": "dark"
-         }
-       ],
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "red" : "28",
--          "alpha" : "1.000",
--          "blue" : "30",
--          "green" : "28"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       }
-     }
-   ]
--}
-\ No newline at end of file
-+}
-diff --git a/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
-index 7245ab6c..c47cbf39 100644
---- a/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
-+++ b/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
-@@ -1,38 +1,38 @@
- {
--  "colors" : [
-+  "colors": [
-     {
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "132",
--          "green" : "128",
--          "red" : "1"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     },
-     {
--      "appearances" : [
-+      "appearances": [
-         {
--          "appearance" : "luminosity",
--          "value" : "dark"
-+          "appearance": "luminosity",
-+          "value": "dark"
-         }
-       ],
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "103",
--          "green" : "82",
--          "red" : "2"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     }
-   ],
--  "info" : {
--    "author" : "xcode",
--    "version" : 1
-+  "info": {
-+    "author": "xcode",
-+    "version": 1
-   }
- }
-diff --git a/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
-index 34596b2b..db9f5358 100644
---- a/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
-+++ b/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
-@@ -1,38 +1,38 @@
- {
--  "colors" : [
-+  "colors": [
-     {
--      "color" : {
--        "color-space" : "display-p3",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "159",
--          "green" : "180",
--          "red" : "111"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "17",
-+          "green": "28",
-+          "blue": "51",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     },
-     {
--      "appearances" : [
-+      "appearances": [
-         {
--          "appearance" : "luminosity",
--          "value" : "dark"
-+          "appearance": "luminosity",
-+          "value": "dark"
-         }
-       ],
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "132",
--          "green" : "128",
--          "red" : "1"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "17",
-+          "green": "28",
-+          "blue": "51",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     }
-   ],
--  "info" : {
--    "author" : "xcode",
--    "version" : 1
-+  "info": {
-+    "author": "xcode",
-+    "version": 1
-   }
- }
-diff --git a/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
-index 262221ad..c47cbf39 100644
---- a/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
-+++ b/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
-@@ -1,38 +1,38 @@
- {
--  "colors" : [
-+  "colors": [
-     {
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "175",
--          "green" : "4",
--          "red" : "115"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     },
-     {
--      "appearances" : [
-+      "appearances": [
-         {
--          "appearance" : "luminosity",
--          "value" : "dark"
-+          "appearance": "luminosity",
-+          "value": "dark"
-         }
-       ],
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "150",
--          "green" : "3",
--          "red" : "99"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "11",
-+          "green": "18",
-+          "blue": "38",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     }
-   ],
--  "info" : {
--    "author" : "xcode",
--    "version" : 1
-+  "info": {
-+    "author": "xcode",
-+    "version": 1
-   }
- }
-diff --git a/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
-index aa43dd15..f4702161 100644
---- a/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
-+++ b/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
-@@ -1,38 +1,38 @@
- {
--  "colors" : [
-+  "colors": [
-     {
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "150",
--          "green" : "3",
--          "red" : "99"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "30",
-+          "green": "42",
-+          "blue": "61",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     },
-     {
--      "appearances" : [
-+      "appearances": [
-         {
--          "appearance" : "luminosity",
--          "value" : "dark"
-+          "appearance": "luminosity",
-+          "value": "dark"
-         }
-       ],
--      "color" : {
--        "color-space" : "srgb",
--        "components" : {
--          "alpha" : "1.000",
--          "blue" : "175",
--          "green" : "4",
--          "red" : "115"
-+      "color": {
-+        "color-space": "srgb",
-+        "components": {
-+          "red": "30",
-+          "green": "42",
-+          "blue": "61",
-+          "alpha": "1.000"
-         }
-       },
--      "idiom" : "universal"
-+      "idiom": "universal"
-     }
-   ],
--  "info" : {
--    "author" : "xcode",
--    "version" : 1
-+  "info": {
-+    "author": "xcode",
-+    "version": 1
-   }
- }
 diff --git a/AltStore/Settings/AboutPatreonHeaderView.xib b/AltStore/Settings/AboutPatreonHeaderView.xib
 index 7f6fd2c6..ce399598 100644
 --- a/AltStore/Settings/AboutPatreonHeaderView.xib
@@ -3636,7 +3329,7 @@ index fa93d7bd..02d768f9 100644
                                      </state>
                                  </button>
 diff --git a/AltStore/Settings/SettingsViewController.swift b/AltStore/Settings/SettingsViewController.swift
-index 6b7a4c28..3933509a 100644
+index 6b7a4c28..443cc2a8 100644
 --- a/AltStore/Settings/SettingsViewController.swift
 +++ b/AltStore/Settings/SettingsViewController.swift
 @@ -366,7 +366,16 @@ private extension SettingsViewController
@@ -3833,52 +3526,7 @@ index 6b7a4c28..3933509a 100644
                          alertController.addAction(.ok)
                          self?.present(alertController, animated: true)
                      }
-@@ -958,6 +967,9 @@ extension SettingsViewController
-         if Section.allCases[indexPath.section] == .account && indexPath.row == 3 {
-             return AccountVerificationRow.preferredHeight
-         }
-+        if Section.allCases[indexPath.section] == .display && indexPath.row == super.tableView(tableView, numberOfRowsInSection: Section.display.rawValue) {
-+            return 52
-+        }
-         let effectiveIndexPath: IndexPath
-         if Section.allCases[indexPath.section] == .advancedSettings {
-             let row = AdvancedSettingsRow.allCases[indexPath.row]
-@@ -987,6 +999,9 @@ extension SettingsViewController
-         if Section.allCases[indexPath.section] == .account && indexPath.row == 3 {
-             return 0
-         }
-+        if Section.allCases[indexPath.section] == .display && indexPath.row == super.tableView(tableView, numberOfRowsInSection: Section.display.rawValue) {
-+            return 0
-+        }
-         let effectiveIndexPath: IndexPath
-         if Section.allCases[indexPath.section] == .advancedSettings {
-             let row = AdvancedSettingsRow.allCases[indexPath.row]
-@@ -1007,12 +1022,24 @@ extension SettingsViewController
-         case .account: return (self.activeTeam == nil) ? 0 : (self.accountStatus == .completed ? 3 : 4)
-         case .appRefresh: return AppRefreshRow.allCases.count
-         case .advancedSettings: return AdvancedSettingsRow.allCases.count
-+        case .display: return super.tableView(tableView, numberOfRowsInSection: section.rawValue) + 1
-         default: return super.tableView(tableView, numberOfRowsInSection: section.rawValue)
-         }
-     }
-     
-     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell
-     {
-+        if Section.allCases[indexPath.section] == .display && indexPath.row == super.tableView(tableView, numberOfRowsInSection: Section.display.rawValue) {
-+            let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
-+            cell.textLabel?.text = L("Ngôn ngữ")
-+            cell.textLabel?.textColor = .white
-+            cell.detailTextLabel?.text = AppLanguage.isEnglish ? "English" : "Tiếng Việt"
-+            cell.detailTextLabel?.textColor = UIColor.white.withAlphaComponent(0.6)
-+            cell.accessoryType = .disclosureIndicator
-+            cell.backgroundColor = UIColor.white.withAlphaComponent(0.15)
-+            cell.contentView.backgroundColor = .clear
-+            return cell
-+        }
-         if Section.allCases[indexPath.section] == .account && indexPath.row == 3 {
-             let cell = tableView.dequeueReusableCell(withIdentifier: AccountVerificationRow.reuseIdentifier) as? AccountVerificationRow
-                 ?? AccountVerificationRow()
-@@ -1221,7 +1248,7 @@ extension SettingsViewController
+@@ -1221,7 +1230,7 @@ extension SettingsViewController
              switch row
              {
              case .sendFeedback:
@@ -3887,7 +3535,7 @@ index 6b7a4c28..3933509a 100644
                  
                  // Option 1: GitHub
                  alertController.addAction(UIAlertAction(title: "GitHub", style: .default) { _ in
-@@ -1235,7 +1262,7 @@ extension SettingsViewController
+@@ -1235,7 +1244,7 @@ extension SettingsViewController
                  
                  #if !os(tvOS)
                  // Option 3: Mail
@@ -3896,7 +3544,7 @@ index 6b7a4c28..3933509a 100644
                      if MFMailComposeViewController.canSendMail() {
                          let mailViewController = MFMailComposeViewController()
                          mailViewController.mailComposeDelegate = self
-@@ -1250,14 +1277,14 @@ extension SettingsViewController
+@@ -1250,14 +1259,14 @@ extension SettingsViewController
  
                         self.present(mailViewController, animated: true, completion: nil)
                      } else {
@@ -3913,7 +3561,7 @@ index 6b7a4c28..3933509a 100644
                  
                  // For iPad: Set the source view if presenting on iPad to avoid crashes
                  if let popoverController = alertController.popoverPresentationController {
-@@ -1297,7 +1324,7 @@ extension SettingsViewController
+@@ -1297,7 +1306,7 @@ extension SettingsViewController
                      selected: UserDefaults.standard.menuAnisetteURL,
                      onResetAdiPb: { [weak self] in
                          guard let self = self else { return }
@@ -3922,7 +3570,7 @@ index 6b7a4c28..3933509a 100644
                              .show(in: self)
                      }
                  )
-@@ -1322,7 +1349,7 @@ extension SettingsViewController
+@@ -1322,7 +1331,7 @@ extension SettingsViewController
                  let discoveryView = BonjourDiscoveryView()
                  let vc = UIHostingController(rootView: discoveryView)
                  vc.view.backgroundColor = .settingsBackground
@@ -3931,7 +3579,7 @@ index 6b7a4c28..3933509a 100644
                  self.prepare(for: UIStoryboardSegue(identifier: "diagnostics", source: self, destination: vc), sender: nil)
  
              case .developerServices:
-@@ -1344,14 +1371,14 @@ extension SettingsViewController
+@@ -1344,14 +1353,14 @@ extension SettingsViewController
                  let backupView = BackupAndRestoreView()
                  let vc = UIHostingController(rootView: backupView)
                  vc.view.backgroundColor = .settingsBackground
@@ -3948,7 +3596,7 @@ index 6b7a4c28..3933509a 100644
                  self.prepare(for: UIStoryboardSegue(identifier: "diagnostics", source: self, destination: vc), sender: nil)
                  
              case .refreshAttempts: break
-@@ -1364,19 +1391,29 @@ extension SettingsViewController
+@@ -1364,19 +1373,20 @@ extension SettingsViewController
                  let developerOptionsView = DeveloperOptionsView()
                  let hostingController = UIHostingController(rootView: developerOptionsView)
                  hostingController.view.backgroundColor = .settingsBackground
@@ -3967,16 +3615,7 @@ index 6b7a4c28..3933509a 100644
              
          // case .account, .patreon, .display, .instructions, .macDirtyCow: break
 -        case .patreon, .display, .instructions, .betaTesting: break
-+        case .display:
-+            if indexPath.row == super.tableView(tableView, numberOfRowsInSection: Section.display.rawValue) {
-+                let sheet = UIAlertController(title: L("Ngôn ngữ"), message: L("Mặc định Tiếng Việt. Đổi ngôn ngữ xong, đóng và mở lại SideStore."), preferredStyle: .actionSheet)
-+                sheet.addAction(UIAlertAction(title: "Tiếng Việt", style: .default) { _ in AppLanguage.set("vi"); tableView.reloadData() })
-+                sheet.addAction(UIAlertAction(title: "English", style: .default) { _ in AppLanguage.set("en"); tableView.reloadData() })
-+                sheet.addAction(UIAlertAction(title: L("Hủy"), style: .cancel))
-+                sheet.popoverPresentationController?.sourceView = tableView.cellForRow(at: indexPath)
-+                sheet.popoverPresentationController?.sourceRect = tableView.cellForRow(at: indexPath)?.bounds ?? .zero
-+                self.present(sheet, animated: true)
-+            }
++        case .display: break
 +        case .patreon, .instructions, .betaTesting: break
          }
          
@@ -5394,22 +5033,21 @@ index 3bc56a6c..c4f0b370 100644
                      .fixedSize()
 diff --git a/Shared/AppLanguage.swift b/Shared/AppLanguage.swift
 new file mode 100644
-index 00000000..655db2fd
+index 00000000..f521f481
 --- /dev/null
 +++ b/Shared/AppLanguage.swift
-@@ -0,0 +1,1729 @@
+@@ -0,0 +1,1761 @@
 +import Foundation
 +#if canImport(UIKit)
 +import UIKit
 +#endif
 +
 +enum AppLanguage {
-+    static var isEnglish: Bool {
-+        (UserDefaults.standard.string(forKey: "appLanguage") ?? "vi") == "en"
-+    }
++    static var isEnglish: Bool { false }
++    static var locale: Locale { Locale(identifier: "vi_VN") }
 +    static func set(_ code: String) {
-+        UserDefaults.standard.set(code, forKey: "appLanguage")
-+        UserDefaults.standard.set([code], forKey: "AppleLanguages")
++        UserDefaults.standard.set("vi", forKey: "appLanguage")
++        UserDefaults.standard.set(["vi"], forKey: "AppleLanguages")
 +    }
 +    static let table: [String: String] = [
 +        "%@ %@ hiện đã có để tải xuống.": "%@ %@ is now available for download.",
@@ -7046,8 +6684,41 @@ index 00000000..655db2fd
 +        "“%@” đã bị chặn": "“%@” Blocked",
 +    ]
 +    static func translate(_ s: String) -> String {
-+        guard isEnglish else { return s }
-+        if let v = table[s] { return v }
++        if table[s] != nil { return s }
++        for (k, v) in table where v == s { return k }
++        for (k, v) in table where v.contains("%@") {
++            let kp = v.components(separatedBy: "%@")
++            let vp = k.components(separatedBy: "%@")
++            guard kp.count == vp.count, kp.count > 1 else { continue }
++            var rest = s
++            var caps: [String] = []
++            var ok = true
++            for (idx, part) in kp.enumerated() {
++                if idx == 0 {
++                    if !part.isEmpty {
++                        guard rest.hasPrefix(part) else { ok = false; break }
++                        rest = String(rest.dropFirst(part.count))
++                    }
++                } else if idx == kp.count - 1 {
++                    if part.isEmpty {
++                        caps.append(rest); rest = ""
++                    } else if let r = rest.range(of: part, options: .backwards) {
++                        caps.append(String(rest[..<r.lowerBound])); rest = ""
++                    } else { ok = false; break }
++                } else {
++                    if part.isEmpty { caps.append(""); continue }
++                    guard let r = rest.range(of: part) else { ok = false; break }
++                    caps.append(String(rest[..<r.lowerBound]))
++                    rest = String(rest[r.upperBound...])
++                }
++            }
++            if ok && caps.count == vp.count - 1 {
++                var out = vp[0]
++                for i in caps.indices { out += caps[i] + vp[i + 1] }
++                return out
++            }
++        }
++        return s
 +        for (k, v) in table where k.contains("%@") {
 +            let kp = k.components(separatedBy: "%@")
 +            let vp = v.components(separatedBy: "%@")
@@ -7090,7 +6761,7 @@ index 00000000..655db2fd
 +extension AppLanguage {
 +    private static var installed = false
 +    static func installUIKitTranslation() {
-+        guard isEnglish, !installed else { return }
++        guard !installed else { return }
 +        installed = true
 +        swizzle(UILabel.self, #selector(setter: UILabel.text), #selector(UILabel.appLanguage_setText(_:)))
 +        swizzle(UIButton.self, #selector(UIButton.setTitle(_:for:)), #selector(UIButton.appLanguage_setTitle(_:for:)))
@@ -7128,7 +6799,7 @@ index 00000000..655db2fd
 +}
 +#endif
 diff --git a/Shared/Errors/ALTLocalizedError.swift b/Shared/Errors/ALTLocalizedError.swift
-index 4a269788..286396ba 100755
+index 4a269788..b0715acb 100755
 --- a/Shared/Errors/ALTLocalizedError.swift
 +++ b/Shared/Errors/ALTLocalizedError.swift
 @@ -105,7 +105,7 @@ public extension ALTErrorCode
@@ -7136,7 +6807,7 @@ index 4a269788..286396ba 100755
      static var errorDomain: String {
          let typeName = String(reflecting: Self.self) // "\(Self.self)" doesn't include module name, but String(reflecting:) does.
 -        let errorDomain = typeName.replacingOccurrences(of: "ErrorCode", with: "Error")
-+        let errorDomain = typeName.replacingOccurrences(of: "ErrorCode", with: "Lỗi")
++        let errorDomain = typeName.replacingOccurrences(of: "ErrorCode", with: L("Lỗi"))
          return errorDomain
      }
  }
@@ -7220,23 +6891,22 @@ index 1b162bf0..419f36d4 100644
                  return nsError.localizedFailureReason
  
 diff --git a/Shared/Extensions/UIColor+AltStore.swift b/Shared/Extensions/UIColor+AltStore.swift
-index d794801e..44f7f7cd 100644
+index d794801e..8072e3fe 100644
 --- a/Shared/Extensions/UIColor+AltStore.swift
 +++ b/Shared/Extensions/UIColor+AltStore.swift
-@@ -33,7 +33,11 @@ public extension UIColor
+@@ -32,9 +32,7 @@ public extension UIColor
+ 
      static let altBackground = namedColor("Background")!
  
-     static var settingsBackground: UIColor {
-+        #if WIDGET_EXTENSION
-         return namedColor("SettingsBackground")!
-+        #else
-+        return ThemeManager.shared.backgroundColor
-+        #endif
-     }
+-    static var settingsBackground: UIColor {
+-        return namedColor("SettingsBackground")!
+-    }
++    static let settingsBackground = namedColor("SettingsBackground")!
  
      static var settingsHighlighted: UIColor {
+         return namedColor("SettingsHighlighted")!
 diff --git a/SideBackup/BackupEngine.swift b/SideBackup/BackupEngine.swift
-index de730413..2ffbf105 100755
+index de730413..1a3dfbbe 100755
 --- a/SideBackup/BackupEngine.swift
 +++ b/SideBackup/BackupEngine.swift
 @@ -27,28 +27,28 @@ struct BackupErrorLocalizer {
@@ -7244,16 +6914,16 @@ index de730413..2ffbf105 100755
          switch context {
          case .createBackup:
 -            return NSLocalizedString("Unable to create backup directory.", comment: "")
-+            return NSLocalizedString("Không tạo được thư mục sao lưu.", comment: "")
++            return NSLocalizedString(L("Không tạo được thư mục sao lưu."), comment: "")
          case .createGroupBackup:
 -            return NSLocalizedString("Unable to create app group backup directory.", comment: "")
-+            return NSLocalizedString("Không tạo được thư mục sao lưu nhóm ứng dụng.", comment: "")
++            return NSLocalizedString(L("Không tạo được thư mục sao lưu nhóm ứng dụng."), comment: "")
          case .accessBackup:
 -            return NSLocalizedString("Unable to access backup.", comment: "")
-+            return NSLocalizedString("Không truy cập được bản sao lưu.", comment: "")
++            return NSLocalizedString(L("Không truy cập được bản sao lưu."), comment: "")
          case .readGroupBackup:
 -            return NSLocalizedString("Unable to read app group backup.", comment: "")
-+            return NSLocalizedString("Không đọc được bản sao lưu nhóm ứng dụng.", comment: "")
++            return NSLocalizedString(L("Không đọc được bản sao lưu nhóm ứng dụng."), comment: "")
          }
      }
      
@@ -7261,18 +6931,18 @@ index de730413..2ffbf105 100755
          switch code {
          case .invalidBundleID:
 -            return NSLocalizedString("The bundle identifier is invalid.", comment: "")
-+            return NSLocalizedString("Mã định danh gói không hợp lệ.", comment: "")
++            return NSLocalizedString(L("Mã định danh gói không hợp lệ."), comment: "")
          case .appGroupNotFound(let appGroup):
              if let appGroup = appGroup {
 -                return String(format: NSLocalizedString("The app group “%@” could not be found.", comment: ""), appGroup)
-+                return String(format: NSLocalizedString("Không tìm thấy nhóm ứng dụng “%@”.", comment: ""), appGroup)
++                return String(format: NSLocalizedString(L("Không tìm thấy nhóm ứng dụng “%@”."), comment: ""), appGroup)
              } else {
 -                return NSLocalizedString("The AltStore app group could not be found.", comment: "")
-+                return NSLocalizedString("Không tìm thấy nhóm ứng dụng AltStore.", comment: "")
++                return NSLocalizedString(L("Không tìm thấy nhóm ứng dụng AltStore."), comment: "")
              }
          case .randomError:
 -            return NSLocalizedString("A random error occurred.", comment: "")
-+            return NSLocalizedString("Đã xảy ra lỗi không xác định.", comment: "")
++            return NSLocalizedString(L("Đã xảy ra lỗi không xác định."), comment: "")
          }
      }
  }
@@ -7281,12 +6951,12 @@ index de730413..2ffbf105 100755
          self.sourceFile = file
          self.sourceFileLine = line
 -        self.errorTitle = NSLocalizedString("Backup Error", comment: "")
-+        self.errorTitle = NSLocalizedString("Lỗi sao lưu", comment: "")
++        self.errorTitle = NSLocalizedString(L("Lỗi sao lưu"), comment: "")
          self.errorFailure = self.failure
      }
  }
 diff --git a/SideBackup/ContentView.swift b/SideBackup/ContentView.swift
-index e7156e35..db5d0f04 100644
+index e7156e35..79ba9845 100644
 --- a/SideBackup/ContentView.swift
 +++ b/SideBackup/ContentView.swift
 @@ -23,7 +23,7 @@ struct ContentView: View {
@@ -7294,7 +6964,7 @@ index e7156e35..db5d0f04 100644
                          .foregroundColor(.orange)
                      
 -                    Text(NSLocalizedString("SideBackup could not start", comment: ""))
-+                    Text(NSLocalizedString("SideBackup không khởi động được", comment: ""))
++                    Text(NSLocalizedString(L("SideBackup không khởi động được"), comment: ""))
                          .font(.title2.bold())
                          .foregroundColor(Color("Text"))
                          .multilineTextAlignment(.center)
@@ -7303,7 +6973,7 @@ index e7156e35..db5d0f04 100644
                      .padding(.horizontal, 16)
                  } else {
 -                    Text(String(format: NSLocalizedString("%@ is inactive.", comment: ""),
-+                    Text(String(format: NSLocalizedString("%@ đang không hoạt động.", comment: ""),
++                    Text(String(format: NSLocalizedString(L("%@ đang không hoạt động."), comment: ""),
                                  Bundle.main.appName ?? NSLocalizedString("App", comment: "")))
                          .font(.title2)
                          .foregroundColor(Color("Text"))
@@ -7311,13 +6981,13 @@ index e7156e35..db5d0f04 100644
                      
 -                    Text(String(format: NSLocalizedString("Resign (or) Active %@ in SideStore to continue using it.", comment: ""),
 -                                Bundle.main.appName ?? NSLocalizedString("this app", comment: "")))
-+                    Text(String(format: NSLocalizedString("Ký lại hoặc kích hoạt %@ trong SideStore để tiếp tục dùng.", comment: ""),
-+                                Bundle.main.appName ?? NSLocalizedString("ứng dụng này", comment: "")))
++                    Text(String(format: NSLocalizedString(L("Ký lại hoặc kích hoạt %@ trong SideStore để tiếp tục dùng."), comment: ""),
++                                Bundle.main.appName ?? NSLocalizedString(L("ứng dụng này"), comment: "")))
                          .font(.body)
                          .foregroundColor(Color("Text"))
                          .multilineTextAlignment(.center)
 diff --git a/SideBackup/SideBackupApp.swift b/SideBackup/SideBackupApp.swift
-index b531342e..e3facc1a 100644
+index b531342e..697536b4 100644
 --- a/SideBackup/SideBackupApp.swift
 +++ b/SideBackup/SideBackupApp.swift
 @@ -229,20 +229,20 @@ class AppState: ObservableObject {
@@ -7325,7 +6995,7 @@ index b531342e..e3facc1a 100644
          } else {
              self.progressFraction = 0.0
 -            self.progressText = "Processing…"
-+            self.progressText = "Đang xử lý…"
++            self.progressText = L("Đang xử lý…")
          }
      }
  
@@ -7333,14 +7003,14 @@ index b531342e..e3facc1a 100644
          if let error = self.bootCheckError ?? ConsoleLog.bootCheckError {
              let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
 -            let title = String(format: NSLocalizedString("%@ could not be backed up.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString("Không sao lưu được %@.", comment: ""), appName)
++            let title = String(format: NSLocalizedString(L("Không sao lưu được %@."), comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
              return
          }
          self.currentOperation = .backup
          self.progressFraction = 0.0
 -        self.progressText = "Calculating size…"
-+        self.progressText = "Đang tính dung lượng…"
++        self.progressText = L("Đang tính dung lượng…")
          
          let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
          
@@ -7349,7 +7019,7 @@ index b531342e..e3facc1a 100644
              self.process(.success(()), errorTitle: "")
          } catch {
 -            let title = String(format: NSLocalizedString("%@ could not be backed up.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString("Không sao lưu được %@.", comment: ""), appName)
++            let title = String(format: NSLocalizedString(L("Không sao lưu được %@."), comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
          }
      }
@@ -7358,14 +7028,14 @@ index b531342e..e3facc1a 100644
          if let error = self.bootCheckError ?? ConsoleLog.bootCheckError {
              let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
 -            let title = String(format: NSLocalizedString("%@ could not be restored.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString("Không khôi phục được %@.", comment: ""), appName)
++            let title = String(format: NSLocalizedString(L("Không khôi phục được %@."), comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
              return
          }
          self.currentOperation = .restore
          self.progressFraction = 0.0
 -        self.progressText = "Calculating size…"
-+        self.progressText = "Đang tính dung lượng…"
++        self.progressText = L("Đang tính dung lượng…")
          
          let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
          
@@ -7374,7 +7044,7 @@ index b531342e..e3facc1a 100644
              self.process(.success(()), errorTitle: "")
          } catch {
 -            let title = String(format: NSLocalizedString("%@ could not be restored.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString("Không khôi phục được %@.", comment: ""), appName)
++            let title = String(format: NSLocalizedString(L("Không khôi phục được %@."), comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
          }
      }
@@ -7896,42 +7566,6 @@ index 01c946f5..694f62d5 100644
              toastView.show(in: window)
          }
      }
-diff --git a/SideStore/Core/Theme/ThemeManager.swift b/SideStore/Core/Theme/ThemeManager.swift
-index 7112193c..dea8c1dd 100644
---- a/SideStore/Core/Theme/ThemeManager.swift
-+++ b/SideStore/Core/Theme/ThemeManager.swift
-@@ -34,6 +34,19 @@ public final class ThemeManager: ObservableObject {
-     public static let themeDidChangeNotification = Notification.Name("SideStoreThemeDidChangeNotification")
- 
-     private static let userDefaultsKey = "userCustomThemeHex"
-+    private static let backgroundKey = "userCustomBackgroundHex"
-+    public static let backgroundPresets: [ThemePreset] = [
-+        ThemePreset(id: "navy", name: L("Navy tối"), hex: "#0B1226"),
-+        ThemePreset(id: "midnight", name: L("Đêm xanh"), hex: "#071A2F"),
-+        ThemePreset(id: "slate", name: L("Xám xanh đậm"), hex: "#1E2A3D"),
-+        ThemePreset(id: "tealDark", name: L("Ngọc đậm"), hex: "#062A2A"),
-+        ThemePreset(id: "purple", name: L("Tím SideStore"), hex: "#630396"),
-+        ThemePreset(id: "black", name: L("Đen"), hex: "#000000"),
-+        ThemePreset(id: "warmDark", name: L("Nâu ấm tối"), hex: "#211812")
-+    ]
-+    @Published public var backgroundColor: UIColor {
-+        didSet { UserDefaults.standard.set(backgroundColor.hexString, forKey: Self.backgroundKey) }
-+    }
- 
-     @Published public var primaryColor: UIColor {
-         didSet {
-@@ -48,6 +61,11 @@ public final class ThemeManager: ObservableObject {
-     }
- 
-     private init() {
-+        if let bg = UserDefaults.standard.string(forKey: Self.backgroundKey), let c = UIColor(hex: bg) {
-+            self.backgroundColor = c
-+        } else {
-+            self.backgroundColor = UIColor(hex: "#0B1226")!
-+        }
-         if let hex = UserDefaults.standard.string(forKey: Self.userDefaultsKey),
-            let color = UIColor(hex: hex) {
-             self.primaryColor = color
 diff --git a/SideStore/Core/tvOS/SideStoreTopShelfProvider.swift b/SideStore/Core/tvOS/SideStoreTopShelfProvider.swift
 index ed6c8e61..a666d702 100644
 --- a/SideStore/Core/tvOS/SideStoreTopShelfProvider.swift
@@ -12899,7 +12533,7 @@ index bedcc9e4..5dd1c6db 100644
          confirmAlert.addAction(cancelAction)
          confirmAlert.addAction(setAction)
 diff --git a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
-index 9bd19b24..d037cc31 100644
+index 9bd19b24..88ffdd8c 100644
 --- a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
 +++ b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
 @@ -14,8 +14,8 @@ import Darwin
@@ -12932,7 +12566,7 @@ index 9bd19b24..d037cc31 100644
                                  let hasDiscoveredPeer = config.tunnelPeerIp != nil && !config.tunnelPeerIp!.isEmpty
                                  networkConfigRow(
 -                                    label: "Reachable",
-+                                    label: LocalizedStringKey(L("Truy cập được")),
++                                    label: L("Truy cập được"),
                                      text: Binding<String?>(get: { hasDiscoveredPeer ? config.tunnelPeerActive.rawValue : "N/A" }, set: { _ in }),
                                      editable: false,
                                      textColor: hasDiscoveredPeer ? (config.tunnelPeerActive == .yes ? .green : .red) : .gray
@@ -12941,7 +12575,7 @@ index 9bd19b24..d037cc31 100644
                          if !config.overrideTunnelPeerIp.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                              networkConfigRow(
 -                                label: "Active",
-+                                label: LocalizedStringKey(L("Đang hoạt động")),
++                                label: L("Đang hoạt động"),
                                  text: Binding<String?>(get: { config.overrideTunnelPeerActive.rawValue }, set: { _ in }),
                                  editable: false,
                                  textColor: config.overrideTunnelPeerActive == .yes ? .green : .red
@@ -12964,7 +12598,7 @@ index 9bd19b24..d037cc31 100644
                          }
                          networkConfigRow(
 -                            label: "Reachable",
-+                            label: LocalizedStringKey(L("Truy cập được")),
++                            label: L("Truy cập được"),
                              text: Binding<String?>(get: { config.remoteActive.rawValue }, set: { _ in }),
                              editable: false,
                              textColor: config.remoteActive == .yes ? .green : .red
@@ -16741,18 +16375,10 @@ index 60f66e65..2153d935 100644
          }
          #endif
 diff --git a/SideStore/Views/Settings/Advanced/UserCustomizations/ThemePickerView.swift b/SideStore/Views/Settings/Advanced/UserCustomizations/ThemePickerView.swift
-index 0691ee87..aa9cd854 100644
+index 0691ee87..68cc749c 100644
 --- a/SideStore/Views/Settings/Advanced/UserCustomizations/ThemePickerView.swift
 +++ b/SideStore/Views/Settings/Advanced/UserCustomizations/ThemePickerView.swift
-@@ -30,6 +30,7 @@ struct ThemePickerView: View {
- 
-                 // Section 3: PRESET THEME PALETTES
-                 presetsSection
-+                backgroundSection
- 
-                 // Section 4: PRECISE COLOR METRICS
-                 metricsSection
-@@ -42,7 +43,7 @@ struct ThemePickerView: View {
+@@ -42,7 +42,7 @@ struct ThemePickerView: View {
              .padding(.bottom, 32)
          }
          .background(Color(uiColor: .settingsBackground).ignoresSafeArea())
@@ -16761,7 +16387,7 @@ index 0691ee87..aa9cd854 100644
          #if !os(tvOS)
          .navigationBarTitleDisplayMode(.inline)
          #endif
-@@ -53,7 +54,7 @@ struct ThemePickerView: View {
+@@ -53,7 +53,7 @@ struct ThemePickerView: View {
  
      private var previewSection: some View {
          VStack(alignment: .leading, spacing: 8) {
@@ -16770,7 +16396,7 @@ index 0691ee87..aa9cd854 100644
                  .font(.system(size: 13, weight: .semibold))
                  .foregroundColor(Color.white.opacity(0.6))
                  .padding(.horizontal, 16)
-@@ -64,14 +65,14 @@ struct ThemePickerView: View {
+@@ -64,14 +64,14 @@ struct ThemePickerView: View {
                          Text("SideStore")
                              .font(.system(size: 18, weight: .bold))
                              .foregroundColor(.white)
@@ -16787,7 +16413,7 @@ index 0691ee87..aa9cd854 100644
                          .font(.system(size: 13, weight: .bold))
                          .foregroundColor(.white)
                          .padding(.horizontal, 16)
-@@ -93,7 +94,7 @@ struct ThemePickerView: View {
+@@ -93,7 +93,7 @@ struct ThemePickerView: View {
                  .frame(height: 6)
                  
                  HStack {
@@ -16796,7 +16422,7 @@ index 0691ee87..aa9cd854 100644
                          .font(.system(size: 13, weight: .medium))
                          .foregroundColor(Color.white.opacity(0.7))
                      Spacer()
-@@ -111,14 +112,14 @@ struct ThemePickerView: View {
+@@ -111,14 +111,14 @@ struct ThemePickerView: View {
      #if !os(tvOS)
      private var colorWheelSection: some View {
          VStack(alignment: .leading, spacing: 8) {
@@ -16813,7 +16439,7 @@ index 0691ee87..aa9cd854 100644
                          .font(.system(size: 17, weight: .bold))
                          .foregroundColor(.white)
                      Spacer()
-@@ -140,7 +141,7 @@ struct ThemePickerView: View {
+@@ -140,7 +140,7 @@ struct ThemePickerView: View {
  
      private var presetsSection: some View {
          VStack(alignment: .leading, spacing: 8) {
@@ -16822,33 +16448,7 @@ index 0691ee87..aa9cd854 100644
                  .font(.system(size: 13, weight: .semibold))
                  .foregroundColor(Color.white.opacity(0.6))
                  .padding(.horizontal, 16)
-@@ -204,13 +205,33 @@ struct ThemePickerView: View {
-         }
-     }
- 
-+    private var backgroundSection: some View {
-+        VStack(alignment: .leading, spacing: 8) {
-+            Text(L("THEME NỀN")).font(.system(size: 13, weight: .semibold)).foregroundColor(Color.white.opacity(0.6)).padding(.horizontal, 16)
-+            VStack(spacing: 0) {
-+                ForEach(ThemeManager.backgroundPresets) { preset in
-+                    SwiftUI.Button(action: { themeManager.backgroundColor = preset.color }) {
-+                        HStack {
-+                            Circle().fill(Color(uiColor: preset.color)).frame(width: 24, height: 24).overlay(Circle().stroke(Color.white.opacity(0.4), lineWidth: 1))
-+                            Text(preset.name).font(.system(size: 16, weight: .semibold)).foregroundColor(.white).padding(.leading, 8)
-+                            Spacer(); Text(preset.hex).font(.system(size: 14, design: .monospaced)).foregroundColor(Color.white.opacity(0.6))
-+                            if themeManager.backgroundColor.hexString.uppercased() == preset.hex.uppercased() {
-+                                Image(systemName: "checkmark").foregroundColor(selectedColor).padding(.leading, 8)
-+                            }
-+                        }.padding(.horizontal, 16).padding(.vertical, 12)
-+                    }
-+                }
-+            }.background(Color.settingsRowBackground).cornerRadius(14)
-+            Text(L("Đổi theme nền xong, đóng và mở lại SideStore để áp dụng toàn bộ.")).font(.system(size: 13)).foregroundColor(Color.white.opacity(0.6)).padding(.horizontal, 16)
-+        }
-+    }
-     private var metricsSection: some View {
-         let uiColor = UIColor(selectedColor)
-         let rgb = uiColor.rgbComponents
+@@ -210,7 +210,7 @@ struct ThemePickerView: View {
          let hsl = uiColor.hslComponents
  
          return VStack(alignment: .leading, spacing: 8) {
@@ -16857,7 +16457,7 @@ index 0691ee87..aa9cd854 100644
                  .font(.system(size: 13, weight: .semibold))
                  .foregroundColor(Color.white.opacity(0.6))
                  .padding(.horizontal, 16)
-@@ -234,7 +255,7 @@ struct ThemePickerView: View {
+@@ -234,7 +234,7 @@ struct ThemePickerView: View {
          }) {
              HStack {
                  Spacer()
