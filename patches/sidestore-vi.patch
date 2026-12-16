@@ -16810,3 +16810,372 @@ index d845937e..79254734 100644
      }
      
      private var loadTask: Task<Void, Never>?
+diff --git a/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json b/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
+index e9bf66f1..83c40612 100644
+--- a/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
++++ b/AltStore/Core/Resources/Colors.xcassets/Primary.colorset/Contents.json
+@@ -1,20 +1,20 @@
+ {
+-  "colors" : [
++  "colors": [
+     {
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "250",
+-          "green" : "5",
+-          "red" : "164"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "25",
++          "green": "211",
++          "blue": "181",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     }
+   ],
+-  "info" : {
+-    "author" : "xcode",
+-    "version" : 1
++  "info": {
++    "author": "xcode",
++    "version": 1
+   }
+ }
+diff --git a/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
+index 1ea0e567..0867d7e9 100644
+--- a/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
++++ b/AltStore/Resources/Assets.xcassets/Colors/Background.colorset/Contents.json
+@@ -1,38 +1,38 @@
+ {
+-  "info" : {
+-    "version" : 1,
+-    "author" : "xcode"
++  "info": {
++    "version": 1,
++    "author": "xcode"
+   },
+-  "colors" : [
++  "colors": [
+     {
+-      "idiom" : "universal",
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "red" : "1.000",
+-          "alpha" : "1.000",
+-          "blue" : "1.000",
+-          "green" : "1.000"
++      "idiom": "universal",
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       }
+     },
+     {
+-      "idiom" : "universal",
+-      "appearances" : [
++      "idiom": "universal",
++      "appearances": [
+         {
+-          "appearance" : "luminosity",
+-          "value" : "dark"
++          "appearance": "luminosity",
++          "value": "dark"
+         }
+       ],
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "red" : "28",
+-          "alpha" : "1.000",
+-          "blue" : "30",
+-          "green" : "28"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       }
+     }
+   ]
+-}
+\ No newline at end of file
++}
+diff --git a/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
+index 7245ab6c..c47cbf39 100644
+--- a/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
++++ b/AltStore/Resources/Assets.xcassets/Colors/GradientBottom.colorset/Contents.json
+@@ -1,38 +1,38 @@
+ {
+-  "colors" : [
++  "colors": [
+     {
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "132",
+-          "green" : "128",
+-          "red" : "1"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     },
+     {
+-      "appearances" : [
++      "appearances": [
+         {
+-          "appearance" : "luminosity",
+-          "value" : "dark"
++          "appearance": "luminosity",
++          "value": "dark"
+         }
+       ],
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "103",
+-          "green" : "82",
+-          "red" : "2"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     }
+   ],
+-  "info" : {
+-    "author" : "xcode",
+-    "version" : 1
++  "info": {
++    "author": "xcode",
++    "version": 1
+   }
+ }
+diff --git a/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
+index 34596b2b..db9f5358 100644
+--- a/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
++++ b/AltStore/Resources/Assets.xcassets/Colors/GradientTop.colorset/Contents.json
+@@ -1,38 +1,38 @@
+ {
+-  "colors" : [
++  "colors": [
+     {
+-      "color" : {
+-        "color-space" : "display-p3",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "159",
+-          "green" : "180",
+-          "red" : "111"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "17",
++          "green": "28",
++          "blue": "51",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     },
+     {
+-      "appearances" : [
++      "appearances": [
+         {
+-          "appearance" : "luminosity",
+-          "value" : "dark"
++          "appearance": "luminosity",
++          "value": "dark"
+         }
+       ],
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "132",
+-          "green" : "128",
+-          "red" : "1"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "17",
++          "green": "28",
++          "blue": "51",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     }
+   ],
+-  "info" : {
+-    "author" : "xcode",
+-    "version" : 1
++  "info": {
++    "author": "xcode",
++    "version": 1
+   }
+ }
+diff --git a/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
+index 262221ad..c47cbf39 100644
+--- a/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
++++ b/AltStore/Resources/Assets.xcassets/Colors/SettingsBackground.colorset/Contents.json
+@@ -1,38 +1,38 @@
+ {
+-  "colors" : [
++  "colors": [
+     {
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "175",
+-          "green" : "4",
+-          "red" : "115"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     },
+     {
+-      "appearances" : [
++      "appearances": [
+         {
+-          "appearance" : "luminosity",
+-          "value" : "dark"
++          "appearance": "luminosity",
++          "value": "dark"
+         }
+       ],
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "150",
+-          "green" : "3",
+-          "red" : "99"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "11",
++          "green": "18",
++          "blue": "38",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     }
+   ],
+-  "info" : {
+-    "author" : "xcode",
+-    "version" : 1
++  "info": {
++    "author": "xcode",
++    "version": 1
+   }
+ }
+diff --git a/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json b/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
+index aa43dd15..f4702161 100644
+--- a/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
++++ b/AltStore/Resources/Assets.xcassets/Colors/SettingsHighlighted.colorset/Contents.json
+@@ -1,38 +1,38 @@
+ {
+-  "colors" : [
++  "colors": [
+     {
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "150",
+-          "green" : "3",
+-          "red" : "99"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "30",
++          "green": "42",
++          "blue": "61",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     },
+     {
+-      "appearances" : [
++      "appearances": [
+         {
+-          "appearance" : "luminosity",
+-          "value" : "dark"
++          "appearance": "luminosity",
++          "value": "dark"
+         }
+       ],
+-      "color" : {
+-        "color-space" : "srgb",
+-        "components" : {
+-          "alpha" : "1.000",
+-          "blue" : "175",
+-          "green" : "4",
+-          "red" : "115"
++      "color": {
++        "color-space": "srgb",
++        "components": {
++          "red": "30",
++          "green": "42",
++          "blue": "61",
++          "alpha": "1.000"
+         }
+       },
+-      "idiom" : "universal"
++      "idiom": "universal"
+     }
+   ],
+-  "info" : {
+-    "author" : "xcode",
+-    "version" : 1
++  "info": {
++    "author": "xcode",
++    "version": 1
+   }
+ }
