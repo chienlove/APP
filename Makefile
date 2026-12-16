@@ -1,4 +1,4 @@
-# SideStore vi4.4-navy rebuild 4 2026-12-16 (fix language row placement)
+# SideStore vi4.4-navy rebuild 5 2026-12-16 (Viet hoa Chien Love credit)
 all:
 	set -euo pipefail; \
 	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
@@ -16,6 +16,7 @@ all:
 	git -C upstream apply --check /tmp/sidestore-vi.patch; \
 	git -C upstream apply /tmp/sidestore-vi.patch; \
 	grep -Fq 'Mac OS X;26.6;25F84' upstream/SideStore/AppConstants.swift; \
+	grep -Fq 'Việt hóa: Chien Love' upstream/AltStore/Settings/SettingsViewController.swift; \
 	grep -Fq 'holdLockdownHeartbeat(serviceName: serviceName)' upstream/Dependencies/minimuxer/DeviceGateway/idevice/IdeviceGateway.swift; \
 	echo "::notice::stage tools"; mkdir -p /tmp/tools; arch="$$(uname -m)"; case "$$arch" in arm64) asset=ldid_macosx_arm64;; x86_64) asset=ldid_macosx_x86_64;; *) echo "::error::unsupported arch $$arch"; exit 1;; esac; curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$$asset" -o /tmp/tools/ldid; chmod +x /tmp/tools/ldid; printf '#!/bin/sh\nexec cat\n' > /tmp/tools/xcbeautify; chmod +x /tmp/tools/xcbeautify; export PATH="/tmp/tools:$$PATH"; command -v ldid; command -v xcbeautify; ldid 2>&1 | head -1 || true; \
 	echo "::notice::stage build"; cd upstream; \
