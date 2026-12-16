@@ -4791,7 +4791,7 @@ index 04a0ec63..3b88469d 100644
                      <navigationBar key="navigationBar" contentMode="scaleToFill" insetsLayoutMarginsFromSafeArea="NO" largeTitles="YES" id="525-jF-uDK" customClass="NavigationBar" customModule="SideStore" customModuleProvider="target">
                          <rect key="frame" x="0.0" y="20" width="375" height="96"/>
 diff --git a/AltWidget/Components/UnsupportedWidgetView.swift b/AltWidget/Components/UnsupportedWidgetView.swift
-index 407a4be1..66a85848 100644
+index 407a4be1..6e62a700 100644
 --- a/AltWidget/Components/UnsupportedWidgetView.swift
 +++ b/AltWidget/Components/UnsupportedWidgetView.swift
 @@ -33,11 +33,11 @@ struct UnsupportedWidgetView: View {
@@ -4799,12 +4799,12 @@ index 407a4be1..66a85848 100644
      var body: some View {
          VStack(spacing: 4) {
 -            Text("Unsupported iOS")
-+            Text(L("iOS không được hỗ trợ"))
++            Text("iOS không được hỗ trợ")
                  .font(.system(.subheadline, design: .rounded))
                  .fontWeight(.semibold)
                  .foregroundColor(.white)
 -            Text("Requires \(requiredVersion) or later")
-+            Text(L("Yêu cầu \(requiredVersion) trở lên"))
++            Text("Yêu cầu \(requiredVersion) trở lên")
                  .font(.system(.caption2, design: .rounded))
                  .foregroundColor(Color.white.opacity(0.6))
                  .multilineTextAlignment(.center)
@@ -4860,7 +4860,7 @@ index f991f0b1..92e6c3c7 100644
              let numberOfEntries = min(numberOfDays, 7) + 2
              
 diff --git a/AltWidget/Widgets/ActiveAppsWidget.swift b/AltWidget/Widgets/ActiveAppsWidget.swift
-index ec5e49d0..5cfdf8b1 100644
+index ec5e49d0..99bc7105 100644
 --- a/AltWidget/Widgets/ActiveAppsWidget.swift
 +++ b/AltWidget/Widgets/ActiveAppsWidget.swift
 @@ -53,7 +53,7 @@ struct ActiveAppsWidget: Widget
@@ -4868,7 +4868,7 @@ index ec5e49d0..5cfdf8b1 100644
              .supportedFamilies([.systemMedium])
              .configurationDisplayName("Active Apps")
 -            .description("View remaining days until your active apps expire. Tap the countdown timers to refresh them in the background.")
-+            .description(L("Xem số ngày còn lại trước khi ứng dụng đang hoạt động hết hạn. Nhấn bộ đếm ngược để gia hạn chúng trong nền."))
++            .description("Xem số ngày còn lại trước khi ứng dụng đang hoạt động hết hạn. Nhấn bộ đếm ngược để gia hạn chúng trong nền.")
              
              return widgetConfig
          }
@@ -4877,7 +4877,7 @@ index ec5e49d0..5cfdf8b1 100644
              .supportedFamilies([.systemMedium])
              .configurationDisplayName("Active Apps")
 -            .description("Requires iOS 17 or later.")
-+            .description(L("Yêu cầu iOS 17 trở lên."))
++            .description("Yêu cầu iOS 17 trở lên.")
          }
      }
  }
@@ -4886,12 +4886,12 @@ index ec5e49d0..5cfdf8b1 100644
                                  let text = if entry.date > app.expirationDate
                                  {
 -                                    Text("Expired")
-+                                    Text(L("Đã hết hạn"))
++                                    Text("Đã hết hạn")
                                  }
                                  else
                                  {
 -                                    Text("Expires in \(daysRemaining) ") + (daysRemaining == 1 ? Text("day") : Text("days"))
-+                                    Text(L("Hết hạn sau \(daysRemaining) ")) + (daysRemaining == 1 ? Text(L("ngày")) : Text(L("ngày")))
++                                    Text("Hết hạn sau \(daysRemaining) ") + (daysRemaining == 1 ? Text("ngày") : Text("ngày"))
                                  }
                                  
                                  text
@@ -4900,17 +4900,17 @@ index ec5e49d0..5cfdf8b1 100644
      private var placeholder: some View {
          VStack(spacing: 4) {
 -            Text("Open SideStore")
-+            Text(L("Mở SideStore"))
++            Text("Mở SideStore")
                  .font(.system(.body, design: .rounded))
                  .fontWeight(.semibold)
                  .foregroundColor(Color.white.opacity(0.8))
 -            Text("Launch app to update widget")
-+            Text(L("Mở ứng dụng để cập nhật tiện ích (widget)"))
++            Text("Mở ứng dụng để cập nhật tiện ích (widget)")
                  .font(.system(.caption, design: .rounded))
                  .foregroundColor(Color.white.opacity(0.5))
                  .multilineTextAlignment(.center)
 diff --git a/AltWidget/Widgets/AppDetailWidget.swift b/AltWidget/Widgets/AppDetailWidget.swift
-index 2f2ea948..a690c4a8 100644
+index 2f2ea948..c0693f25 100644
 --- a/AltWidget/Widgets/AppDetailWidget.swift
 +++ b/AltWidget/Widgets/AppDetailWidget.swift
 @@ -33,7 +33,7 @@ struct AppDetailWidget: Widget
@@ -4918,7 +4918,7 @@ index 2f2ea948..a690c4a8 100644
              .supportedFamilies([.systemSmall])
              .configurationDisplayName("App Status")
 -            .description("View remaining days until your sideloaded apps expire. Tap the countdown timer to refresh them in the background.")
-+            .description(L("Xem số ngày còn lại đến khi các ứng dụng cài ngoài App Store của bạn hết hạn. Chạm vào đồng hồ đếm ngược để gia hạn chúng trong nền."))
++            .description("Xem số ngày còn lại đến khi các ứng dụng cài ngoài App Store của bạn hết hạn. Chạm vào đồng hồ đếm ngược để gia hạn chúng trong nền.")
              .contentMarginsDisabled()
          }
          else
@@ -4927,7 +4927,7 @@ index 2f2ea948..a690c4a8 100644
              .supportedFamilies([.systemSmall])
              .configurationDisplayName("App Status")
 -            .description("View remaining days until your sideloaded apps expire. Tap the countdown timer to refresh them in the background.")
-+            .description(L("Xem số ngày còn lại đến khi các ứng dụng cài ngoài App Store của bạn hết hạn. Chạm vào đồng hồ đếm ngược để gia hạn chúng trong nền."))
++            .description("Xem số ngày còn lại đến khi các ứng dụng cài ngoài App Store của bạn hết hạn. Chạm vào đồng hồ đếm ngược để gia hạn chúng trong nền.")
          }
      }
  }
@@ -4938,15 +4938,15 @@ index 2f2ea948..a690c4a8 100644
 -                                    case ..<0: return Text("Expired")
 -                                    case 1: return Text("1 day")
 -                                    default: return Text("\(daysRemaining) days")
-+                                    case ..<0: return Text(L("Đã hết hạn"))
-+                                    case 1: return Text(L("1 ngày"))
-+                                    default: return Text(L("\(daysRemaining) ngày"))
++                                    case ..<0: return Text("Đã hết hạn")
++                                    case 1: return Text("1 ngày")
++                                    default: return Text("\(daysRemaining) ngày")
                                      }
                                  }()
                                  
                                  (
 -                                    Text("Expires in\n")
-+                                    Text(L("Hết hạn sau\n"))
++                                    Text("Hết hạn sau\n")
                                          .font(.system(size: 13, weight: .semibold, design: .rounded))
                                          .foregroundColor(Color.white.opacity(0.45)) +
                                      
@@ -4955,17 +4955,17 @@ index 2f2ea948..a690c4a8 100644
              {
                  VStack(spacing: 4) {
 -                    Text("Open SideStore")
-+                    Text(L("Mở SideStore"))
++                    Text("Mở SideStore")
                          .font(.system(.subheadline, design: .rounded))
                          .fontWeight(.semibold)
                          .foregroundColor(Color.white.opacity(0.8))
 -                    Text("Launch app to update widget")
-+                    Text(L("Mở ứng dụng để cập nhật tiện ích (widget)"))
++                    Text("Mở ứng dụng để cập nhật tiện ích (widget)")
                          .font(.system(.caption2, design: .rounded))
                          .foregroundColor(Color.white.opacity(0.5))
                          .multilineTextAlignment(.center)
 diff --git a/AltWidget/Widgets/LockScreenWidget.swift b/AltWidget/Widgets/LockScreenWidget.swift
-index 3bc56a6c..c4f0b370 100644
+index 3bc56a6c..8420d1eb 100644
 --- a/AltWidget/Widgets/LockScreenWidget.swift
 +++ b/AltWidget/Widgets/LockScreenWidget.swift
 @@ -27,7 +27,7 @@ struct TextLockScreenWidget: Widget
@@ -4973,7 +4973,7 @@ index 3bc56a6c..c4f0b370 100644
              .supportedFamilies([.accessoryCircular])
              .configurationDisplayName("AltWidget (Text)")
 -            .description("View remaining days until SideStore expires.")
-+            .description(L("Xem số ngày còn lại cho đến khi SideStore hết hạn."))
++            .description("Xem số ngày còn lại cho đến khi SideStore hết hạn.")
          }
          else
          {
@@ -4982,7 +4982,7 @@ index 3bc56a6c..c4f0b370 100644
              .supportedFamilies([.systemSmall])
              .configurationDisplayName("AltWidget (Text)")
 -            .description("Requires iOS 16 or later.")
-+            .description(L("Yêu cầu iOS 16 trở lên."))
++            .description("Yêu cầu iOS 16 trở lên.")
          }
      }
  }
@@ -4991,7 +4991,7 @@ index 3bc56a6c..c4f0b370 100644
              .supportedFamilies([.accessoryCircular])
              .configurationDisplayName("AltWidget (Icon)")
 -            .description("View remaining days until SideStore expires.")
-+            .description(L("Xem số ngày còn lại cho đến khi SideStore hết hạn."))
++            .description("Xem số ngày còn lại cho đến khi SideStore hết hạn.")
          }
          else
          {
@@ -5000,7 +5000,7 @@ index 3bc56a6c..c4f0b370 100644
              .supportedFamilies([.systemSmall])
              .configurationDisplayName("AltWidget (Icon)")
 -            .description("Requires iOS 16 or later.")
-+            .description(L("Yêu cầu iOS 16 trở lên."))
++            .description("Yêu cầu iOS 16 trở lên.")
          }
      }
  }
@@ -5009,7 +5009,7 @@ index 3bc56a6c..c4f0b370 100644
                              .font(.system(size: 20.0, weight: .bold, design: .rounded))
                          
 -                        Text("DAYS")
-+                        Text(L("NGÀY"))
++                        Text("NGÀY")
                              .font(.caption)
                      }
                      .fixedSize()
@@ -5018,7 +5018,7 @@ index 3bc56a6c..c4f0b370 100644
              else if daysRemaining < 0
              {
 -                Text("Expired")
-+                Text(L("Đã hết hạn"))
++                Text("Đã hết hạn")
                      .font(.system(size: 10, weight: .bold))
              }
              else
@@ -5027,7 +5027,7 @@ index 3bc56a6c..c4f0b370 100644
                              .font(.system(size: fontSize, weight: .bold, design: .rounded))
                          
 -                        Text(daysRemaining == 1 ? "DAY" : "DAYS")
-+                        Text(daysRemaining == 1 ? L("NGÀY") : L("NGÀY"))
++                        Text(daysRemaining == 1 ? "NGÀY" : "NGÀY")
                              .font(.caption)
                      }
                      .fixedSize()
@@ -6906,7 +6906,7 @@ index d794801e..8072e3fe 100644
      static var settingsHighlighted: UIColor {
          return namedColor("SettingsHighlighted")!
 diff --git a/SideBackup/BackupEngine.swift b/SideBackup/BackupEngine.swift
-index de730413..1a3dfbbe 100755
+index de730413..2ffbf105 100755
 --- a/SideBackup/BackupEngine.swift
 +++ b/SideBackup/BackupEngine.swift
 @@ -27,28 +27,28 @@ struct BackupErrorLocalizer {
@@ -6914,16 +6914,16 @@ index de730413..1a3dfbbe 100755
          switch context {
          case .createBackup:
 -            return NSLocalizedString("Unable to create backup directory.", comment: "")
-+            return NSLocalizedString(L("Không tạo được thư mục sao lưu."), comment: "")
++            return NSLocalizedString("Không tạo được thư mục sao lưu.", comment: "")
          case .createGroupBackup:
 -            return NSLocalizedString("Unable to create app group backup directory.", comment: "")
-+            return NSLocalizedString(L("Không tạo được thư mục sao lưu nhóm ứng dụng."), comment: "")
++            return NSLocalizedString("Không tạo được thư mục sao lưu nhóm ứng dụng.", comment: "")
          case .accessBackup:
 -            return NSLocalizedString("Unable to access backup.", comment: "")
-+            return NSLocalizedString(L("Không truy cập được bản sao lưu."), comment: "")
++            return NSLocalizedString("Không truy cập được bản sao lưu.", comment: "")
          case .readGroupBackup:
 -            return NSLocalizedString("Unable to read app group backup.", comment: "")
-+            return NSLocalizedString(L("Không đọc được bản sao lưu nhóm ứng dụng."), comment: "")
++            return NSLocalizedString("Không đọc được bản sao lưu nhóm ứng dụng.", comment: "")
          }
      }
      
@@ -6931,18 +6931,18 @@ index de730413..1a3dfbbe 100755
          switch code {
          case .invalidBundleID:
 -            return NSLocalizedString("The bundle identifier is invalid.", comment: "")
-+            return NSLocalizedString(L("Mã định danh gói không hợp lệ."), comment: "")
++            return NSLocalizedString("Mã định danh gói không hợp lệ.", comment: "")
          case .appGroupNotFound(let appGroup):
              if let appGroup = appGroup {
 -                return String(format: NSLocalizedString("The app group “%@” could not be found.", comment: ""), appGroup)
-+                return String(format: NSLocalizedString(L("Không tìm thấy nhóm ứng dụng “%@”."), comment: ""), appGroup)
++                return String(format: NSLocalizedString("Không tìm thấy nhóm ứng dụng “%@”.", comment: ""), appGroup)
              } else {
 -                return NSLocalizedString("The AltStore app group could not be found.", comment: "")
-+                return NSLocalizedString(L("Không tìm thấy nhóm ứng dụng AltStore."), comment: "")
++                return NSLocalizedString("Không tìm thấy nhóm ứng dụng AltStore.", comment: "")
              }
          case .randomError:
 -            return NSLocalizedString("A random error occurred.", comment: "")
-+            return NSLocalizedString(L("Đã xảy ra lỗi không xác định."), comment: "")
++            return NSLocalizedString("Đã xảy ra lỗi không xác định.", comment: "")
          }
      }
  }
@@ -6951,12 +6951,12 @@ index de730413..1a3dfbbe 100755
          self.sourceFile = file
          self.sourceFileLine = line
 -        self.errorTitle = NSLocalizedString("Backup Error", comment: "")
-+        self.errorTitle = NSLocalizedString(L("Lỗi sao lưu"), comment: "")
++        self.errorTitle = NSLocalizedString("Lỗi sao lưu", comment: "")
          self.errorFailure = self.failure
      }
  }
 diff --git a/SideBackup/ContentView.swift b/SideBackup/ContentView.swift
-index e7156e35..79ba9845 100644
+index e7156e35..db5d0f04 100644
 --- a/SideBackup/ContentView.swift
 +++ b/SideBackup/ContentView.swift
 @@ -23,7 +23,7 @@ struct ContentView: View {
@@ -6964,7 +6964,7 @@ index e7156e35..79ba9845 100644
                          .foregroundColor(.orange)
                      
 -                    Text(NSLocalizedString("SideBackup could not start", comment: ""))
-+                    Text(NSLocalizedString(L("SideBackup không khởi động được"), comment: ""))
++                    Text(NSLocalizedString("SideBackup không khởi động được", comment: ""))
                          .font(.title2.bold())
                          .foregroundColor(Color("Text"))
                          .multilineTextAlignment(.center)
@@ -6973,7 +6973,7 @@ index e7156e35..79ba9845 100644
                      .padding(.horizontal, 16)
                  } else {
 -                    Text(String(format: NSLocalizedString("%@ is inactive.", comment: ""),
-+                    Text(String(format: NSLocalizedString(L("%@ đang không hoạt động."), comment: ""),
++                    Text(String(format: NSLocalizedString("%@ đang không hoạt động.", comment: ""),
                                  Bundle.main.appName ?? NSLocalizedString("App", comment: "")))
                          .font(.title2)
                          .foregroundColor(Color("Text"))
@@ -6981,13 +6981,13 @@ index e7156e35..79ba9845 100644
                      
 -                    Text(String(format: NSLocalizedString("Resign (or) Active %@ in SideStore to continue using it.", comment: ""),
 -                                Bundle.main.appName ?? NSLocalizedString("this app", comment: "")))
-+                    Text(String(format: NSLocalizedString(L("Ký lại hoặc kích hoạt %@ trong SideStore để tiếp tục dùng."), comment: ""),
-+                                Bundle.main.appName ?? NSLocalizedString(L("ứng dụng này"), comment: "")))
++                    Text(String(format: NSLocalizedString("Ký lại hoặc kích hoạt %@ trong SideStore để tiếp tục dùng.", comment: ""),
++                                Bundle.main.appName ?? NSLocalizedString("ứng dụng này", comment: "")))
                          .font(.body)
                          .foregroundColor(Color("Text"))
                          .multilineTextAlignment(.center)
 diff --git a/SideBackup/SideBackupApp.swift b/SideBackup/SideBackupApp.swift
-index b531342e..697536b4 100644
+index b531342e..e3facc1a 100644
 --- a/SideBackup/SideBackupApp.swift
 +++ b/SideBackup/SideBackupApp.swift
 @@ -229,20 +229,20 @@ class AppState: ObservableObject {
@@ -6995,7 +6995,7 @@ index b531342e..697536b4 100644
          } else {
              self.progressFraction = 0.0
 -            self.progressText = "Processing…"
-+            self.progressText = L("Đang xử lý…")
++            self.progressText = "Đang xử lý…"
          }
      }
  
@@ -7003,14 +7003,14 @@ index b531342e..697536b4 100644
          if let error = self.bootCheckError ?? ConsoleLog.bootCheckError {
              let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
 -            let title = String(format: NSLocalizedString("%@ could not be backed up.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString(L("Không sao lưu được %@."), comment: ""), appName)
++            let title = String(format: NSLocalizedString("Không sao lưu được %@.", comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
              return
          }
          self.currentOperation = .backup
          self.progressFraction = 0.0
 -        self.progressText = "Calculating size…"
-+        self.progressText = L("Đang tính dung lượng…")
++        self.progressText = "Đang tính dung lượng…"
          
          let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
          
@@ -7019,7 +7019,7 @@ index b531342e..697536b4 100644
              self.process(.success(()), errorTitle: "")
          } catch {
 -            let title = String(format: NSLocalizedString("%@ could not be backed up.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString(L("Không sao lưu được %@."), comment: ""), appName)
++            let title = String(format: NSLocalizedString("Không sao lưu được %@.", comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
          }
      }
@@ -7028,14 +7028,14 @@ index b531342e..697536b4 100644
          if let error = self.bootCheckError ?? ConsoleLog.bootCheckError {
              let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
 -            let title = String(format: NSLocalizedString("%@ could not be restored.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString(L("Không khôi phục được %@."), comment: ""), appName)
++            let title = String(format: NSLocalizedString("Không khôi phục được %@.", comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
              return
          }
          self.currentOperation = .restore
          self.progressFraction = 0.0
 -        self.progressText = "Calculating size…"
-+        self.progressText = L("Đang tính dung lượng…")
++        self.progressText = "Đang tính dung lượng…"
          
          let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
          
@@ -7044,7 +7044,7 @@ index b531342e..697536b4 100644
              self.process(.success(()), errorTitle: "")
          } catch {
 -            let title = String(format: NSLocalizedString("%@ could not be restored.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString(L("Không khôi phục được %@."), comment: ""), appName)
++            let title = String(format: NSLocalizedString("Không khôi phục được %@.", comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
          }
      }
