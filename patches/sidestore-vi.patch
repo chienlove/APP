@@ -5147,7 +5147,7 @@ index 407a4be1..66a85848 100644
                  .foregroundColor(Color.white.opacity(0.6))
                  .multilineTextAlignment(.center)
 diff --git a/AltWidget/Intents/PaginationIntent.swift b/AltWidget/Intents/PaginationIntent.swift
-index 51eb4440..155a7eba 100644
+index 51eb4440..97898bc1 100644
 --- a/AltWidget/Intents/PaginationIntent.swift
 +++ b/AltWidget/Intents/PaginationIntent.swift
 @@ -25,7 +25,7 @@ class PaginationIntent: AppIntent, @unchecked Sendable {
@@ -5155,12 +5155,12 @@ index 51eb4440..155a7eba 100644
      var widgetID: Int
  
 -    @Parameter(title: "Direction")
-+    @Parameter(title: L("Hướng"))
++    @Parameter(title: "Hướng")
      var direction: String
  
      @Parameter(title: "widgetKind")
 diff --git a/AltWidget/Intents/SelectAppIntent.swift b/AltWidget/Intents/SelectAppIntent.swift
-index ccc71dec..61c24806 100644
+index ccc71dec..0c4af819 100644
 --- a/AltWidget/Intents/SelectAppIntent.swift
 +++ b/AltWidget/Intents/SelectAppIntent.swift
 @@ -54,7 +54,7 @@ struct SelectAppIntent: WidgetConfigurationIntent
@@ -5168,12 +5168,12 @@ index ccc71dec..61c24806 100644
      static var description = IntentDescription("Choose which app to display.")
  
 -    @Parameter(title: "App")
-+    @Parameter(title: L("Ứng dụng"))
++    @Parameter(title: "Ứng dụng")
      var app: InstalledAppEntity?
  
      // WidgetConfigurationIntent requires perform() — no-op for configuration intents.
 diff --git a/AltWidget/Intents/WidgetUpdateIntent.swift b/AltWidget/Intents/WidgetUpdateIntent.swift
-index 503c5e3e..dc07dedb 100644
+index 503c5e3e..5d1a05b4 100644
 --- a/AltWidget/Intents/WidgetUpdateIntent.swift
 +++ b/AltWidget/Intents/WidgetUpdateIntent.swift
 @@ -15,6 +15,6 @@ final class WidgetUpdateIntent: WidgetConfigurationIntent, @unchecked Sendable {
@@ -5181,7 +5181,7 @@ index 503c5e3e..dc07dedb 100644
      static var isDiscoverable: Bool { false }
      
 -    @Parameter(title: "ID", description: "Provide a numeric ID to identify the widget", default: 1)
-+    @Parameter(title: "ID", description: L("Cung cấp ID dạng số để định danh tiện ích"), default: 1)
++    @Parameter(title: "ID", description: "Cung cấp ID dạng số để định danh tiện ích", default: 1)
      var ID: Int?
  }
 diff --git a/AltWidget/Providers/AppsTimelineProvider.swift b/AltWidget/Providers/AppsTimelineProvider.swift
