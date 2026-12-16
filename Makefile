@@ -1,4 +1,4 @@
-# SideStore vi4.4-navy rebuild 2026-12-16 (fixed widget intent compile errors)
+# SideStore vi4.4-navy rebuild 2 2026-12-16 (fix L scope SideBackup)
 all:
 	set -euo pipefail; \
 	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
