@@ -1,4 +1,4 @@
-# SideStore vi4.4-navy rebuild 2 2026-12-16 (fix L scope SideBackup)
+# SideStore vi4.4-navy rebuild 3 2026-12-16 (fix LocalizedString contexts)
 all:
 	set -euo pipefail; \
 	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
