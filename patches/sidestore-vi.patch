@@ -12,7 +12,7 @@ index ae9b307f..af91ad4b 100644
              self.sizeLabel.text = ByteCountFormatter.string(fromByteCount: version.size, countStyle: .file)
          } else {
 diff --git a/AltStore/App Detail/AppDetailCollectionViewController.swift b/AltStore/App Detail/AppDetailCollectionViewController.swift
-index 3b71b10f..6db81d7d 100644
+index 3b71b10f..a0459b08 100644
 --- a/AltStore/App Detail/AppDetailCollectionViewController.swift	
 +++ b/AltStore/App Detail/AppDetailCollectionViewController.swift	
 @@ -123,10 +123,10 @@ class AppDetailCollectionViewController: UICollectionViewController
@@ -49,7 +49,7 @@ index 3b71b10f..6db81d7d 100644
          self.present(alertController, animated: true)
      }
 diff --git a/AltStore/App Detail/AppPermissionsCard.swift b/AltStore/App Detail/AppPermissionsCard.swift
-index a478172f..4c434d55 100644
+index a478172f..31afe238 100644
 --- a/AltStore/App Detail/AppPermissionsCard.swift	
 +++ b/AltStore/App Detail/AppPermissionsCard.swift	
 @@ -93,7 +93,7 @@ struct AppPermissionsCard<Permission: AppPermissionProtocol>: View
@@ -1335,7 +1335,7 @@ index f750f9e4..59e7cb31 100644
      }
  }
 diff --git a/AltStore/Intents/App Intents/AppShortcuts.swift b/AltStore/Intents/App Intents/AppShortcuts.swift
-index 07650226..cfa13c1a 100644
+index 07650226..351ca4dc 100644
 --- a/AltStore/Intents/App Intents/AppShortcuts.swift	
 +++ b/AltStore/Intents/App Intents/AppShortcuts.swift	
 @@ -19,7 +19,7 @@ public struct ShortcutsProvider: AppShortcutsProvider
@@ -1348,7 +1348,7 @@ index 07650226..cfa13c1a 100644
  
          AppShortcut(intent: InstallIPAIntent(),
 diff --git a/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift b/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift
-index 11b9bfb6..e82e669d 100644
+index 11b9bfb6..c76871df 100644
 --- a/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift	
 +++ b/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift	
 @@ -39,7 +39,7 @@ struct InstallIPAIntent: AppIntent, ProgressReportingIntent
@@ -3636,10 +3636,27 @@ index fa93d7bd..02d768f9 100644
                                      </state>
                                  </button>
 diff --git a/AltStore/Settings/SettingsViewController.swift b/AltStore/Settings/SettingsViewController.swift
-index 6b7a4c28..564aff94 100644
+index 6b7a4c28..3933509a 100644
 --- a/AltStore/Settings/SettingsViewController.swift
 +++ b/AltStore/Settings/SettingsViewController.swift
-@@ -503,48 +503,48 @@ private extension SettingsViewController
+@@ -366,7 +366,16 @@ private extension SettingsViewController
+             ]
+         )
+         
++        let creditAttr = NSAttributedString(
++            string: "\n" + L("Việt hóa: Chien Love"),
++            attributes: [
++                .font: UIFont.systemFont(ofSize: 13),
++                .foregroundColor: UIColor.white.withAlphaComponent(0.6),
++                .paragraphStyle: paragraphStyle
++            ]
++        )
+         fullString.append(appVersionAttr)
++        fullString.append(creditAttr)
+         fullString.append(iosVersionAttr)
+         return fullString
+     }
+@@ -503,48 +512,48 @@ private extension SettingsViewController
          case .signIn:
              if isHeader
              {
@@ -3698,7 +3715,7 @@ index 6b7a4c28..564aff94 100644
              }
              
              
-@@ -554,31 +554,31 @@ private extension SettingsViewController
+@@ -554,31 +563,31 @@ private extension SettingsViewController
          case .techyThings:
              if isHeader
              {
@@ -3739,7 +3756,7 @@ index 6b7a4c28..564aff94 100644
                      comment: ""
                  )
              }
-@@ -586,7 +586,7 @@ private extension SettingsViewController
+@@ -586,7 +595,7 @@ private extension SettingsViewController
  
              
          case .diagnostics:
@@ -3748,7 +3765,7 @@ index 6b7a4c28..564aff94 100644
              
          // case .macDirtyCow:
          //     if isHeader
-@@ -595,7 +595,7 @@ private extension SettingsViewController
+@@ -595,7 +604,7 @@ private extension SettingsViewController
          //     }
          //     else
          //     {
@@ -3757,7 +3774,7 @@ index 6b7a4c28..564aff94 100644
          //     }
              
          }
-@@ -655,16 +655,16 @@ private extension SettingsViewController
+@@ -655,16 +664,16 @@ private extension SettingsViewController
          let contentVC = SignOutAlertViewController()
          
          let alertController = UIAlertController(
@@ -3778,7 +3795,7 @@ index 6b7a4c28..564aff94 100644
              let keepCert = contentVC.isChecked
              let keepAnisette = contentVC.isKeepAnisetteChecked
              let keepAnisetteHeaders = contentVC.isKeepAnisetteHeadersChecked
-@@ -738,7 +738,7 @@ private extension SettingsViewController
+@@ -738,7 +747,7 @@ private extension SettingsViewController
                      guard UserDefaults.standard.recreateDatabaseOnNextStart else {
                          return
                      }
@@ -3787,7 +3804,7 @@ index 6b7a4c28..564aff94 100644
                      toast.tintColor = .altPrimary
                      toast.preferredDuration = 1
                      toast.show(in: self)
-@@ -793,15 +793,15 @@ private extension SettingsViewController
+@@ -793,15 +802,15 @@ private extension SettingsViewController
      func clearCache()
      {
          let makeCacheTitle: (String) -> String = { sizeString in
@@ -3807,7 +3824,7 @@ index 6b7a4c28..564aff94 100644
              AppManager.shared.clearAppCache { result in
                  DispatchQueue.main.async {
                      self?.tableView.indexPathForSelectedRow.map { self?.tableView.deselectRow(at: $0, animated: true) }
-@@ -810,7 +810,7 @@ private extension SettingsViewController
+@@ -810,7 +819,7 @@ private extension SettingsViewController
                      {
                      case .success: break
                      case .failure(let error):
@@ -3816,7 +3833,7 @@ index 6b7a4c28..564aff94 100644
                          alertController.addAction(.ok)
                          self?.present(alertController, animated: true)
                      }
-@@ -958,6 +958,9 @@ extension SettingsViewController
+@@ -958,6 +967,9 @@ extension SettingsViewController
          if Section.allCases[indexPath.section] == .account && indexPath.row == 3 {
              return AccountVerificationRow.preferredHeight
          }
@@ -3826,7 +3843,7 @@ index 6b7a4c28..564aff94 100644
          let effectiveIndexPath: IndexPath
          if Section.allCases[indexPath.section] == .advancedSettings {
              let row = AdvancedSettingsRow.allCases[indexPath.row]
-@@ -987,6 +990,9 @@ extension SettingsViewController
+@@ -987,6 +999,9 @@ extension SettingsViewController
          if Section.allCases[indexPath.section] == .account && indexPath.row == 3 {
              return 0
          }
@@ -3836,7 +3853,7 @@ index 6b7a4c28..564aff94 100644
          let effectiveIndexPath: IndexPath
          if Section.allCases[indexPath.section] == .advancedSettings {
              let row = AdvancedSettingsRow.allCases[indexPath.row]
-@@ -1007,6 +1013,7 @@ extension SettingsViewController
+@@ -1007,12 +1022,24 @@ extension SettingsViewController
          case .account: return (self.activeTeam == nil) ? 0 : (self.accountStatus == .completed ? 3 : 4)
          case .appRefresh: return AppRefreshRow.allCases.count
          case .advancedSettings: return AdvancedSettingsRow.allCases.count
@@ -3844,7 +3861,7 @@ index 6b7a4c28..564aff94 100644
          default: return super.tableView(tableView, numberOfRowsInSection: section.rawValue)
          }
      }
-@@ -1025,6 +1032,17 @@ extension SettingsViewController
+     
      override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell
      {
 +        if Section.allCases[indexPath.section] == .display && indexPath.row == super.tableView(tableView, numberOfRowsInSection: Section.display.rawValue) {
@@ -3861,8 +3878,7 @@ index 6b7a4c28..564aff94 100644
          if Section.allCases[indexPath.section] == .account && indexPath.row == 3 {
              let cell = tableView.dequeueReusableCell(withIdentifier: AccountVerificationRow.reuseIdentifier) as? AccountVerificationRow
                  ?? AccountVerificationRow()
-             cell.configure(with: self.accountStatus)
-@@ -1221,7 +1239,7 @@ extension SettingsViewController
+@@ -1221,7 +1248,7 @@ extension SettingsViewController
              switch row
              {
              case .sendFeedback:
@@ -3871,7 +3887,7 @@ index 6b7a4c28..564aff94 100644
                  
                  // Option 1: GitHub
                  alertController.addAction(UIAlertAction(title: "GitHub", style: .default) { _ in
-@@ -1235,7 +1253,7 @@ extension SettingsViewController
+@@ -1235,7 +1262,7 @@ extension SettingsViewController
                  
                  #if !os(tvOS)
                  // Option 3: Mail
@@ -3880,7 +3896,7 @@ index 6b7a4c28..564aff94 100644
                      if MFMailComposeViewController.canSendMail() {
                          let mailViewController = MFMailComposeViewController()
                          mailViewController.mailComposeDelegate = self
-@@ -1250,14 +1268,14 @@ extension SettingsViewController
+@@ -1250,14 +1277,14 @@ extension SettingsViewController
  
                         self.present(mailViewController, animated: true, completion: nil)
                      } else {
@@ -3897,7 +3913,7 @@ index 6b7a4c28..564aff94 100644
                  
                  // For iPad: Set the source view if presenting on iPad to avoid crashes
                  if let popoverController = alertController.popoverPresentationController {
-@@ -1297,7 +1315,7 @@ extension SettingsViewController
+@@ -1297,7 +1324,7 @@ extension SettingsViewController
                      selected: UserDefaults.standard.menuAnisetteURL,
                      onResetAdiPb: { [weak self] in
                          guard let self = self else { return }
@@ -3906,7 +3922,7 @@ index 6b7a4c28..564aff94 100644
                              .show(in: self)
                      }
                  )
-@@ -1322,7 +1340,7 @@ extension SettingsViewController
+@@ -1322,7 +1349,7 @@ extension SettingsViewController
                  let discoveryView = BonjourDiscoveryView()
                  let vc = UIHostingController(rootView: discoveryView)
                  vc.view.backgroundColor = .settingsBackground
@@ -3915,7 +3931,7 @@ index 6b7a4c28..564aff94 100644
                  self.prepare(for: UIStoryboardSegue(identifier: "diagnostics", source: self, destination: vc), sender: nil)
  
              case .developerServices:
-@@ -1344,14 +1362,14 @@ extension SettingsViewController
+@@ -1344,14 +1371,14 @@ extension SettingsViewController
                  let backupView = BackupAndRestoreView()
                  let vc = UIHostingController(rootView: backupView)
                  vc.view.backgroundColor = .settingsBackground
@@ -3932,7 +3948,7 @@ index 6b7a4c28..564aff94 100644
                  self.prepare(for: UIStoryboardSegue(identifier: "diagnostics", source: self, destination: vc), sender: nil)
                  
              case .refreshAttempts: break
-@@ -1364,19 +1382,29 @@ extension SettingsViewController
+@@ -1364,19 +1391,29 @@ extension SettingsViewController
                  let developerOptionsView = DeveloperOptionsView()
                  let hostingController = UIHostingController(rootView: developerOptionsView)
                  hostingController.view.backgroundColor = .settingsBackground
@@ -5378,10 +5394,10 @@ index 3bc56a6c..c4f0b370 100644
                      .fixedSize()
 diff --git a/Shared/AppLanguage.swift b/Shared/AppLanguage.swift
 new file mode 100644
-index 00000000..51c5ecd2
+index 00000000..655db2fd
 --- /dev/null
 +++ b/Shared/AppLanguage.swift
-@@ -0,0 +1,1728 @@
+@@ -0,0 +1,1729 @@
 +import Foundation
 +#if canImport(UIKit)
 +import UIKit
@@ -6198,6 +6214,7 @@ index 00000000..51c5ecd2
 +        "Ngày sửa": "Date Modified",
 +        "Ngày tạo": "Creation Date",
 +        "Ngôn ngữ": "Language",
++        "Việt hóa: Chien Love": "Vietnamese translation: Chien Love",
 +        "Ngôn ngữ và vùng": "Locale",
 +        "Người ký: %@": "Signer: %@",
 +        "Người yêu cầu: ": "Requester: ",
@@ -7111,7 +7128,7 @@ index 00000000..51c5ecd2
 +}
 +#endif
 diff --git a/Shared/Errors/ALTLocalizedError.swift b/Shared/Errors/ALTLocalizedError.swift
-index 4a269788..b0715acb 100755
+index 4a269788..286396ba 100755
 --- a/Shared/Errors/ALTLocalizedError.swift
 +++ b/Shared/Errors/ALTLocalizedError.swift
 @@ -105,7 +105,7 @@ public extension ALTErrorCode
@@ -7219,7 +7236,7 @@ index d794801e..44f7f7cd 100644
  
      static var settingsHighlighted: UIColor {
 diff --git a/SideBackup/BackupEngine.swift b/SideBackup/BackupEngine.swift
-index de730413..1a3dfbbe 100755
+index de730413..2ffbf105 100755
 --- a/SideBackup/BackupEngine.swift
 +++ b/SideBackup/BackupEngine.swift
 @@ -27,28 +27,28 @@ struct BackupErrorLocalizer {
@@ -7269,7 +7286,7 @@ index de730413..1a3dfbbe 100755
      }
  }
 diff --git a/SideBackup/ContentView.swift b/SideBackup/ContentView.swift
-index e7156e35..79ba9845 100644
+index e7156e35..db5d0f04 100644
 --- a/SideBackup/ContentView.swift
 +++ b/SideBackup/ContentView.swift
 @@ -23,7 +23,7 @@ struct ContentView: View {
@@ -7300,7 +7317,7 @@ index e7156e35..79ba9845 100644
                          .foregroundColor(Color("Text"))
                          .multilineTextAlignment(.center)
 diff --git a/SideBackup/SideBackupApp.swift b/SideBackup/SideBackupApp.swift
-index b531342e..697536b4 100644
+index b531342e..e3facc1a 100644
 --- a/SideBackup/SideBackupApp.swift
 +++ b/SideBackup/SideBackupApp.swift
 @@ -229,20 +229,20 @@ class AppState: ObservableObject {
@@ -12882,7 +12899,7 @@ index bedcc9e4..5dd1c6db 100644
          confirmAlert.addAction(cancelAction)
          confirmAlert.addAction(setAction)
 diff --git a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
-index 9bd19b24..88ffdd8c 100644
+index 9bd19b24..d037cc31 100644
 --- a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
 +++ b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
 @@ -14,8 +14,8 @@ import Darwin
