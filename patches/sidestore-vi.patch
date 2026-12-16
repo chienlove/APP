@@ -1386,7 +1386,7 @@ index 11b9bfb6..e82e669d 100644
              }
              
 -            return .result(dialog: "All apps have been refreshed.")
-+            return .result(dialog: L("Tất cả ứng dụng đã được gia hạn."))
++            return .result(dialog: "Tất cả ứng dụng đã được gia hạn.")
          }
          catch
          {
@@ -3816,13 +3816,37 @@ index 6b7a4c28..564aff94 100644
                          alertController.addAction(.ok)
                          self?.present(alertController, animated: true)
                      }
-@@ -958,6 +958,20 @@ extension SettingsViewController
+@@ -958,6 +958,9 @@ extension SettingsViewController
          if Section.allCases[indexPath.section] == .account && indexPath.row == 3 {
              return AccountVerificationRow.preferredHeight
          }
 +        if Section.allCases[indexPath.section] == .display && indexPath.row == super.tableView(tableView, numberOfRowsInSection: Section.display.rawValue) {
 +            return 52
 +        }
+         let effectiveIndexPath: IndexPath
+         if Section.allCases[indexPath.section] == .advancedSettings {
+             let row = AdvancedSettingsRow.allCases[indexPath.row]
+@@ -987,6 +990,9 @@ extension SettingsViewController
+         if Section.allCases[indexPath.section] == .account && indexPath.row == 3 {
+             return 0
+         }
++        if Section.allCases[indexPath.section] == .display && indexPath.row == super.tableView(tableView, numberOfRowsInSection: Section.display.rawValue) {
++            return 0
++        }
+         let effectiveIndexPath: IndexPath
+         if Section.allCases[indexPath.section] == .advancedSettings {
+             let row = AdvancedSettingsRow.allCases[indexPath.row]
+@@ -1007,6 +1013,7 @@ extension SettingsViewController
+         case .account: return (self.activeTeam == nil) ? 0 : (self.accountStatus == .completed ? 3 : 4)
+         case .appRefresh: return AppRefreshRow.allCases.count
+         case .advancedSettings: return AdvancedSettingsRow.allCases.count
++        case .display: return super.tableView(tableView, numberOfRowsInSection: section.rawValue) + 1
+         default: return super.tableView(tableView, numberOfRowsInSection: section.rawValue)
+         }
+     }
+@@ -1025,6 +1032,17 @@ extension SettingsViewController
+     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell
+     {
 +        if Section.allCases[indexPath.section] == .display && indexPath.row == super.tableView(tableView, numberOfRowsInSection: Section.display.rawValue) {
 +            let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
 +            cell.textLabel?.text = L("Ngôn ngữ")
@@ -3834,27 +3858,10 @@ index 6b7a4c28..564aff94 100644
 +            cell.contentView.backgroundColor = .clear
 +            return cell
 +        }
-         let effectiveIndexPath: IndexPath
-         if Section.allCases[indexPath.section] == .advancedSettings {
-             let row = AdvancedSettingsRow.allCases[indexPath.row]
-@@ -987,6 +1001,9 @@ extension SettingsViewController
          if Section.allCases[indexPath.section] == .account && indexPath.row == 3 {
-             return 0
-         }
-+        if Section.allCases[indexPath.section] == .display && indexPath.row == super.tableView(tableView, numberOfRowsInSection: Section.display.rawValue) {
-+            return 0
-+        }
-         let effectiveIndexPath: IndexPath
-         if Section.allCases[indexPath.section] == .advancedSettings {
-             let row = AdvancedSettingsRow.allCases[indexPath.row]
-@@ -1007,6 +1024,7 @@ extension SettingsViewController
-         case .account: return (self.activeTeam == nil) ? 0 : (self.accountStatus == .completed ? 3 : 4)
-         case .appRefresh: return AppRefreshRow.allCases.count
-         case .advancedSettings: return AdvancedSettingsRow.allCases.count
-+        case .display: return super.tableView(tableView, numberOfRowsInSection: section.rawValue) + 1
-         default: return super.tableView(tableView, numberOfRowsInSection: section.rawValue)
-         }
-     }
+             let cell = tableView.dequeueReusableCell(withIdentifier: AccountVerificationRow.reuseIdentifier) as? AccountVerificationRow
+                 ?? AccountVerificationRow()
+             cell.configure(with: self.accountStatus)
 @@ -1221,7 +1239,7 @@ extension SettingsViewController
              switch row
              {
