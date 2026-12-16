@@ -7112,7 +7112,7 @@ index 4a269788..b0715acb 100755
      static var errorDomain: String {
          let typeName = String(reflecting: Self.self) // "\(Self.self)" doesn't include module name, but String(reflecting:) does.
 -        let errorDomain = typeName.replacingOccurrences(of: "ErrorCode", with: "Error")
-+        let errorDomain = typeName.replacingOccurrences(of: "ErrorCode", with: L("Lỗi"))
++        let errorDomain = typeName.replacingOccurrences(of: "ErrorCode", with: "Lỗi")
          return errorDomain
      }
  }
@@ -7220,16 +7220,16 @@ index de730413..1a3dfbbe 100755
          switch context {
          case .createBackup:
 -            return NSLocalizedString("Unable to create backup directory.", comment: "")
-+            return NSLocalizedString(L("Không tạo được thư mục sao lưu."), comment: "")
++            return NSLocalizedString("Không tạo được thư mục sao lưu.", comment: "")
          case .createGroupBackup:
 -            return NSLocalizedString("Unable to create app group backup directory.", comment: "")
-+            return NSLocalizedString(L("Không tạo được thư mục sao lưu nhóm ứng dụng."), comment: "")
++            return NSLocalizedString("Không tạo được thư mục sao lưu nhóm ứng dụng.", comment: "")
          case .accessBackup:
 -            return NSLocalizedString("Unable to access backup.", comment: "")
-+            return NSLocalizedString(L("Không truy cập được bản sao lưu."), comment: "")
++            return NSLocalizedString("Không truy cập được bản sao lưu.", comment: "")
          case .readGroupBackup:
 -            return NSLocalizedString("Unable to read app group backup.", comment: "")
-+            return NSLocalizedString(L("Không đọc được bản sao lưu nhóm ứng dụng."), comment: "")
++            return NSLocalizedString("Không đọc được bản sao lưu nhóm ứng dụng.", comment: "")
          }
      }
      
@@ -7237,18 +7237,18 @@ index de730413..1a3dfbbe 100755
          switch code {
          case .invalidBundleID:
 -            return NSLocalizedString("The bundle identifier is invalid.", comment: "")
-+            return NSLocalizedString(L("Mã định danh gói không hợp lệ."), comment: "")
++            return NSLocalizedString("Mã định danh gói không hợp lệ.", comment: "")
          case .appGroupNotFound(let appGroup):
              if let appGroup = appGroup {
 -                return String(format: NSLocalizedString("The app group “%@” could not be found.", comment: ""), appGroup)
-+                return String(format: NSLocalizedString(L("Không tìm thấy nhóm ứng dụng “%@”."), comment: ""), appGroup)
++                return String(format: NSLocalizedString("Không tìm thấy nhóm ứng dụng “%@”.", comment: ""), appGroup)
              } else {
 -                return NSLocalizedString("The AltStore app group could not be found.", comment: "")
-+                return NSLocalizedString(L("Không tìm thấy nhóm ứng dụng AltStore."), comment: "")
++                return NSLocalizedString("Không tìm thấy nhóm ứng dụng AltStore.", comment: "")
              }
          case .randomError:
 -            return NSLocalizedString("A random error occurred.", comment: "")
-+            return NSLocalizedString(L("Đã xảy ra lỗi không xác định."), comment: "")
++            return NSLocalizedString("Đã xảy ra lỗi không xác định.", comment: "")
          }
      }
  }
@@ -7257,7 +7257,7 @@ index de730413..1a3dfbbe 100755
          self.sourceFile = file
          self.sourceFileLine = line
 -        self.errorTitle = NSLocalizedString("Backup Error", comment: "")
-+        self.errorTitle = NSLocalizedString(L("Lỗi sao lưu"), comment: "")
++        self.errorTitle = NSLocalizedString("Lỗi sao lưu", comment: "")
          self.errorFailure = self.failure
      }
  }
@@ -7270,7 +7270,7 @@ index e7156e35..79ba9845 100644
                          .foregroundColor(.orange)
                      
 -                    Text(NSLocalizedString("SideBackup could not start", comment: ""))
-+                    Text(NSLocalizedString(L("SideBackup không khởi động được"), comment: ""))
++                    Text(NSLocalizedString("SideBackup không khởi động được", comment: ""))
                          .font(.title2.bold())
                          .foregroundColor(Color("Text"))
                          .multilineTextAlignment(.center)
@@ -7279,7 +7279,7 @@ index e7156e35..79ba9845 100644
                      .padding(.horizontal, 16)
                  } else {
 -                    Text(String(format: NSLocalizedString("%@ is inactive.", comment: ""),
-+                    Text(String(format: NSLocalizedString(L("%@ đang không hoạt động."), comment: ""),
++                    Text(String(format: NSLocalizedString("%@ đang không hoạt động.", comment: ""),
                                  Bundle.main.appName ?? NSLocalizedString("App", comment: "")))
                          .font(.title2)
                          .foregroundColor(Color("Text"))
@@ -7287,8 +7287,8 @@ index e7156e35..79ba9845 100644
                      
 -                    Text(String(format: NSLocalizedString("Resign (or) Active %@ in SideStore to continue using it.", comment: ""),
 -                                Bundle.main.appName ?? NSLocalizedString("this app", comment: "")))
-+                    Text(String(format: NSLocalizedString(L("Ký lại hoặc kích hoạt %@ trong SideStore để tiếp tục dùng."), comment: ""),
-+                                Bundle.main.appName ?? NSLocalizedString(L("ứng dụng này"), comment: "")))
++                    Text(String(format: NSLocalizedString("Ký lại hoặc kích hoạt %@ trong SideStore để tiếp tục dùng.", comment: ""),
++                                Bundle.main.appName ?? NSLocalizedString("ứng dụng này", comment: "")))
                          .font(.body)
                          .foregroundColor(Color("Text"))
                          .multilineTextAlignment(.center)
@@ -7301,7 +7301,7 @@ index b531342e..697536b4 100644
          } else {
              self.progressFraction = 0.0
 -            self.progressText = "Processing…"
-+            self.progressText = L("Đang xử lý…")
++            self.progressText = "Đang xử lý…"
          }
      }
  
@@ -7309,14 +7309,14 @@ index b531342e..697536b4 100644
          if let error = self.bootCheckError ?? ConsoleLog.bootCheckError {
              let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
 -            let title = String(format: NSLocalizedString("%@ could not be backed up.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString(L("Không sao lưu được %@."), comment: ""), appName)
++            let title = String(format: NSLocalizedString("Không sao lưu được %@.", comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
              return
          }
          self.currentOperation = .backup
          self.progressFraction = 0.0
 -        self.progressText = "Calculating size…"
-+        self.progressText = L("Đang tính dung lượng…")
++        self.progressText = "Đang tính dung lượng…"
          
          let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
          
@@ -7325,7 +7325,7 @@ index b531342e..697536b4 100644
              self.process(.success(()), errorTitle: "")
          } catch {
 -            let title = String(format: NSLocalizedString("%@ could not be backed up.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString(L("Không sao lưu được %@."), comment: ""), appName)
++            let title = String(format: NSLocalizedString("Không sao lưu được %@.", comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
          }
      }
@@ -7334,14 +7334,14 @@ index b531342e..697536b4 100644
          if let error = self.bootCheckError ?? ConsoleLog.bootCheckError {
              let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
 -            let title = String(format: NSLocalizedString("%@ could not be restored.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString(L("Không khôi phục được %@."), comment: ""), appName)
++            let title = String(format: NSLocalizedString("Không khôi phục được %@.", comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
              return
          }
          self.currentOperation = .restore
          self.progressFraction = 0.0
 -        self.progressText = "Calculating size…"
-+        self.progressText = L("Đang tính dung lượng…")
++        self.progressText = "Đang tính dung lượng…"
          
          let appName = Bundle.main.appName ?? NSLocalizedString("App", comment: "")
          
@@ -7350,7 +7350,7 @@ index b531342e..697536b4 100644
              self.process(.success(()), errorTitle: "")
          } catch {
 -            let title = String(format: NSLocalizedString("%@ could not be restored.", comment: ""), appName)
-+            let title = String(format: NSLocalizedString(L("Không khôi phục được %@."), comment: ""), appName)
++            let title = String(format: NSLocalizedString("Không khôi phục được %@.", comment: ""), appName)
              self.process(.failure(error), errorTitle: title)
          }
      }
