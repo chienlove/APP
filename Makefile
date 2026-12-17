@@ -1,21 +1,38 @@
-all: ipa
-
-ipa:
-	set -e; \
-	mkdir -p fakeos; \
-	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/fakeos-v33/fakeos/FakeOS.m -o fakeos/FakeOS.m; \
-	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/fakeos-v33/fakeos/rebind.m -o fakeos/rebind.m; \
-	grep -Fq '18.7.12' fakeos/FakeOS.m; \
-	grep -Fq '22H390' fakeos/FakeOS.m; \
-	SDK=$$(xcrun --sdk iphoneos --show-sdk-path); \
-	clang -arch arm64 -isysroot $$SDK -miphoneos-version-min=15.0 \
-	  -dynamiclib -Wl,-undefined,dynamic_lookup -framework Foundation -framework UIKit \
-	  -install_name @rpath/FakeOS-v33.dylib \
-	  -o FakeOS-v33.dylib fakeos/FakeOS.m fakeos/rebind.m > /tmp/app_build.log 2>&1 || { grep -E 'error:|warning:' /tmp/app_build.log | head -20 | while IFS= read -r l; do echo "::error::$$l"; done; cat /tmp/app_build.log; exit 1; }; \
-	file FakeOS-v33.dylib; \
-	nm -u FakeOS-v33.dylib | grep CFCopySystemVersionDictionary && { echo "::error::CFCopy still undefined"; exit 1; } || echo "CFCopy check ok"; \
-	rm -f APP.ipa; \
-	zip -qry APP.ipa FakeOS-v33.dylib fakeos/FakeOS.m; \
-	ls -lh APP.ipa FakeOS-v33.dylib
-
-# FakeOS v33 WAImmortal-style build retry1
+# SideStore vi4.6 force-anisette 2026-12-18 (force Mac OS X client info, on-device anisette off by default)
+all:
+	set -euo pipefail; \
+	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
+	rm -rf upstream; \
+	echo "::notice::stage clone"; git clone --filter=blob:none https://github.com/SideStore/SideStore.git upstream; \
+	git -C upstream checkout 613382511840fe3a8bcbb604eeb16edee492ce8e; \
+	echo "::notice::stage submodule"; git -C upstream submodule update --init --recursive; \
+	actual="$$(git -C upstream/Dependencies/minimuxer rev-parse HEAD)"; \
+	echo "minimuxer HEAD: $$actual"; \
+	test "$$actual" = "f7799c48a95a09ec4c94a8df58b0a55e0d8bb2bb"; \
+	echo "::notice::stage patch"; curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/minimuxer-heartbeat.patch -o /tmp/minimuxer-heartbeat.patch; \
+	git -C upstream/Dependencies/minimuxer apply --check /tmp/minimuxer-heartbeat.patch; \
+	git -C upstream/Dependencies/minimuxer apply /tmp/minimuxer-heartbeat.patch; \
+	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/sidestore-vi.patch -o /tmp/sidestore-vi.patch; \
+	git -C upstream apply --check /tmp/sidestore-vi.patch; \
+	git -C upstream apply /tmp/sidestore-vi.patch; \
+	grep -Fq 'Mac OS X;26.6;25F84' upstream/SideStore/AppConstants.swift; \
+	grep -Fq 'let resolvedClientInfo   = AppConstants.Anisette.defaultClientInfo' upstream/SideStore/Core/Anisette/AnisetteConfigManager.swift; \
+	grep -Fq 'useOnDeviceAnisette): false' 'upstream/AltStore/Core/Extensions/UserDefaults+AltStore.swift'; \
+	grep -Fq 'Việt hóa: Chien Love' upstream/AltStore/Settings/SettingsViewController.swift; \
+	grep -Fq 'holdLockdownHeartbeat(serviceName: serviceName)' upstream/Dependencies/minimuxer/DeviceGateway/idevice/IdeviceGateway.swift; \
+	echo "::notice::stage tools"; mkdir -p /tmp/tools; arch="$$(uname -m)"; case "$$arch" in arm64) asset=ldid_macosx_arm64;; x86_64) asset=ldid_macosx_x86_64;; *) echo "::error::unsupported arch $$arch"; exit 1;; esac; curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$$asset" -o /tmp/tools/ldid; chmod +x /tmp/tools/ldid; printf '#!/bin/sh\nexec cat\n' > /tmp/tools/xcbeautify; chmod +x /tmp/tools/xcbeautify; export PATH="/tmp/tools:$$PATH"; command -v ldid; command -v xcbeautify; ldid 2>&1 | head -1 || true; \
+	echo "::notice::stage build"; cd upstream; \
+	version="$$(python3 scripts/ci/workflow.py get-marketing-version)"; \
+	python3 scripts/ci/workflow.py set-marketing-version "$${version}-vi4.6"; \
+	status=0; { set -e; mkdir -p build/logs; echo "::notice::stage make-build"; NSUnbufferedIO=YES make -B build 2>&1 | tee build/logs/build.log | xcbeautify --renderer github-actions; echo "::notice::stage fakesign"; make fakesign | tee -a build/logs/build.log; echo "::notice::stage ipa"; make ipa | tee -a build/logs/build.log; } > /tmp/sidestore-build.log 2>&1 || status=$$?; cp /tmp/sidestore-build.log /tmp/app_build.log; tail -120 /tmp/sidestore-build.log; echo "::notice::build-status $$status"; test $$status -eq 0 || python3 -c "import pathlib; lines=[]; [lines.extend(pathlib.Path(p).read_text(errors='ignore').splitlines()) for p in ['/tmp/sidestore-build.log','build/logs/build.log'] if pathlib.Path(p).exists()]; hits=[x for x in lines if any(k in x.lower() for k in [': error:','build failed','fatal error','command failed'])][:20] or lines[-20:]; [print('::error::'+x.replace('%','%25').replace(chr(13),'%0D')[:500]) for x in hits]"; test $$status -eq 0; \
+	echo "::notice::stage post-check"; ls -lh; ls -lh *.ipa 2>/dev/null || echo "::error::no ipa in upstream root"; \
+	test -f SideStore.ipa; \
+	cp SideStore.ipa ../APP.ipa; \
+	cd ..; \
+	unzip -l APP.ipa > /tmp/ipa-list.txt; grep -Fq 'Payload/SideStore.app/SideStore' /tmp/ipa-list.txt; echo "::notice::ipa-list-ok"; \
+	rm -rf /tmp/ipa-check; mkdir -p /tmp/ipa-check; \
+	unzip -q APP.ipa 'Payload/SideStore.app/Info.plist' -d /tmp/ipa-check; \
+	bundle_id="$$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /tmp/ipa-check/Payload/SideStore.app/Info.plist)"; \
+	echo "CFBundleIdentifier: $$bundle_id"; \
+	case "$$bundle_id" in com.SideStore.SideStore*) ;; *) echo "Unexpected bundle ID" >&2; exit 1;; esac; \
+	shasum -a 256 APP.ipa; ls -lh APP.ipa
