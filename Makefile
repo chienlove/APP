@@ -18,4 +18,4 @@ ipa:
 	zip -qry APP.ipa FakeOS-v33.dylib fakeos/FakeOS.m; \
 	ls -lh APP.ipa FakeOS-v33.dylib
 
-# FakeOS v33 WAImmortal-style build
+# FakeOS v33 WAImmortal-style build retry1
