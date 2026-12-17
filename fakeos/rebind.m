@@ -1,4 +1,8 @@
-#import "JailedHook.h"
+#import <Foundation/Foundation.h>
+#import <objc/runtime.h>
+#include <stddef.h>
+struct fakeos_rebinding { const char *name; void *replacement; void **replaced; };
+int fakeos_rebind_symbols(struct fakeos_rebinding rebindings[], size_t nel);
 #include <dlfcn.h>
 #include <stdlib.h>
 #include <string.h>
