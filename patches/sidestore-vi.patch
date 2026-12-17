@@ -7037,13 +7037,14 @@ diff --git a/SideStore/Core/Anisette/AnisetteConfigManager.swift b/SideStore/Cor
 index 161f608c..c58acdfb 100644
 --- a/SideStore/Core/Anisette/AnisetteConfigManager.swift
 +++ b/SideStore/Core/Anisette/AnisetteConfigManager.swift
-@@ -130,7 +130,8 @@ public actor AnisetteConfigManager {
+@@ -130,7 +130,9 @@ public actor AnisetteConfigManager {
              return config
          }()
  
 -        let resolvedClientInfo   = (udClientInfo?.isEmpty == false ? udClientInfo : fileConfig?.clientInfo) ?? AppConstants.Anisette.defaultClientInfo
-+        let storedClientInfo     = (udClientInfo?.isEmpty == false ? udClientInfo : fileConfig?.clientInfo) ?? AppConstants.Anisette.defaultClientInfo
-+        let resolvedClientInfo   = storedClientInfo.replacingOccurrences(of: "<macOS;", with: "<Mac OS X;")
++        _ = udClientInfo
++        _ = fileConfig?.clientInfo
++        let resolvedClientInfo   = AppConstants.Anisette.defaultClientInfo
          let resolvedUserAgent    = (udUserAgent?.isEmpty == false ? udUserAgent : fileConfig?.userAgent) ?? AppConstants.Anisette.defaultUserAgent
          let resolvedDeviceID     = (udDeviceID?.isEmpty == false ? udDeviceID : fileConfig?.customDeviceID)
          let resolvedLocalUserID  = (udLocalUserID?.isEmpty == false ? udLocalUserID : fileConfig?.customLocalUserID)
@@ -18683,3 +18684,15 @@ index d845937e..79254734 100644
      }
      
      private var loadTask: Task<Void, Never>?
+
+diff --git a/AltStore/Core/Extensions/UserDefaults+AltStore.swift b/AltStore/Core/Extensions/UserDefaults+AltStore.swift
+--- a/AltStore/Core/Extensions/UserDefaults+AltStore.swift
++++ b/AltStore/Core/Extensions/UserDefaults+AltStore.swift
+@@ -553,6 +553,6 @@ extension UserDefaults {
+             #keyPath(UserDefaults.isAnisetteOfflineMode): false,
+             #keyPath(UserDefaults.disableAnisetteRotation): false,
+-            #keyPath(UserDefaults.useOnDeviceAnisette): true,
++            #keyPath(UserDefaults.useOnDeviceAnisette): false,
+             #keyPath(UserDefaults.useLocalVPN): true,
+             #keyPath(UserDefaults.acceptIPv6ConnectionConfig): false,
+             #keyPath(UserDefaults.isAutoRetryRemotePairingPortEnabled): true,
