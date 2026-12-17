@@ -1,18 +1,33 @@
+// FakeOS v33 - WAImmortal-style network-only OS spoof for Muse app.
+// Adapted from WAImmortal (MIT, teebee1337): spoof only what the app reports
+// to servers, from process start, to the latest patched build for this
+// hardware (iPhone XS -> iOS 18.7.12 / 22H390). Runtime APIs stay truthful.
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import <string.h>
 #import <stdio.h>
+#import <limits.h>
 #import <sys/sysctl.h>
 #import <dlfcn.h>
 #import <pthread.h>
 
-static BOOL gSpoof = NO;
-static BOOL gSeen2FA = NO;
-static NSString *gFakeUUID = nil;
+struct fakeos_rebinding { const char *name; void *replacement; void **replaced; };
+int fakeos_rebind_symbols(struct fakeos_rebinding rebindings[], size_t nel);
+
+static NSString *const kFakeVersion = @"18.7.12";
+static NSString *const kFakeBuild = @"22H390";
+static NSString *gRealVersion = nil;
+static NSString *gRealBuild = nil;
+static NSData *gPlistSnapshot = nil;
+static char gPlistSnapshotPath[PATH_MAX] = {0};
+static int gBuildMIB[CTL_MAXNAME];
+static size_t gBuildMIBLen = 0;
+static int gVersionMIB[CTL_MAXNAME];
+static size_t gVersionMIBLen = 0;
+
 static FILE *gLog = NULL;
 static pthread_mutex_t gLogLock = PTHREAD_MUTEX_INITIALIZER;
-
 static void flog(const char *fmt, ...) {
     pthread_mutex_lock(&gLogLock);
     if (!gLog) {
@@ -27,195 +42,247 @@ static void flog(const char *fmt, ...) {
     pthread_mutex_unlock(&gLogLock);
 }
 
-static NSArray *gRules = nil;
-static NSArray *rules(void) {
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSArray *defs = @[
-            @[@"iPhone(8|9|10|11|12|13|14|15),[0-9]+", @"iPhone16,2"],
-            @[@"iPhone OS [0-9]+_[0-9]+(_[0-9]+)?", @"iPhone OS 26_2"],
-            @[@"CPU OS [0-9]+_[0-9]+(_[0-9]+)?", @"CPU OS 26_2"],
-            @[@"Mobile/[0-9A-Za-z]+", @"Mobile/23C55"],
-            @[@"FBSV/[0-9._]+", @"FBSV/26.2"],
-            @[@"FBDV/[^;\\]]+", @"FBDV/iPhone16,2"],
-            @[@"Version/[0-9.]+", @"Version/26.2"],
-            @[@"(\"(os_version|osVersion|os_ver|device_os_version|client_os_version|system_version|sdk_version)\"\\s*:\\s*\")[0-9][0-9._]*(\")", @"$126.2$3"],
-            @[@"((os_version|device_os_version|client_os_version)=)[0-9][0-9._]*", @"$126.2"],
-            @[@"iOS[ _/]1[0-8][._][0-9][0-9._]*", @"iOS 26.2"],
-            @[@"18\\.7\\.2", @"26.2"],
-            @[@"22H124", @"23C55"],
-        ];
-        NSMutableArray *out = [NSMutableArray array];
-        for (NSArray *d in defs) {
-            NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:d[0] options:0 error:nil];
-            if (re) [out addObject:@[re, d[1]]];
-        }
-        gRules = [out copy];
-        flog("regex rules compiled lazily: %lu", (unsigned long)gRules.count);
-    });
-    return gRules;
-}
-static NSString *rewrite(NSString *s) {
-    if (![s isKindOfClass:[NSString class]] || !s.length) return s;
-    NSString *r = s;
-    for (NSArray *rule in rules())
-        r = [rule[0] stringByReplacingMatchesInString:r options:0 range:NSMakeRange(0, r.length) withTemplate:rule[1]];
-    return r;
-}
-static BOOL sensitiveField(NSString *f) {
-    if (!f) return YES;
-    NSString *l = f.lowercaseString;
-    for (NSString *k in @[@"authorization",@"cookie",@"token",@"password",@"secret",@"device",@"uuid",@"session",@"auth"])
-        if ([l containsString:k]) return YES;
-    return NO;
-}
-static NSString *redactBody(NSString *s) {
-    if (!s) return @"";
-    NSString *r = s;
-    NSArray *pats = @[
-        @"(\"(access_token|token|password|code|otp|device_id|family_device_id|uuid|session_id)\"\\s*:\\s*\")[^\"]*(\")",
-        @"((access_token|token|password|code|otp|device_id|family_device_id|uuid|session_id)=)[^&]*",
-    ];
-    for (NSString *pat in pats) {
-        NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:pat options:NSRegularExpressionCaseInsensitive error:nil];
-        if (re) r = [re stringByReplacingMatchesInString:r options:0 range:NSMakeRange(0,r.length) withTemplate:@"$1<redacted>$3"];
-    }
-    if (r.length > 600) r = [[r substringToIndex:600] stringByAppendingString:@"...<truncated>"];
-    return r;
-}
-static void dumpHeader(NSString *field, NSString *value) {
-    if (!gSpoof) return;
-    if (sensitiveField(field)) flog("POST2FA header %s = <redacted len=%lu>", field.UTF8String ?: "?", (unsigned long)value.length);
-    else flog("POST2FA header %s = %.600s", field.UTF8String ?: "?", value.UTF8String ?: "");
+static NSString *readSysctlString(const char *key) {
+    char buf[128] = {0};
+    size_t len = sizeof(buf);
+    if (sysctlbyname(key, buf, &len, NULL, 0) != 0 || len < 2) return nil;
+    return [NSString stringWithUTF8String:buf];
 }
 
-static IMP o_sysVer, o_osVer, o_atLeast, o_osStr, o_resign, o_didAppear, o_setHdr, o_addHdr, o_setBody;
-static NSString *f_sysVer(id self, SEL _cmd) {
-    if (gSpoof) return @"26.2";
-    return ((NSString *(*)(id, SEL))o_sysVer)(self, _cmd);
+static int writeSysctlString(const char *value, void *oldp, size_t *oldlenp) {
+    size_t need = strlen(value) + 1;
+    if (!oldp) { *oldlenp = need; return 0; }
+    if (*oldlenp < need) { *oldlenp = need; return -1; }
+    memcpy(oldp, value, need);
+    *oldlenp = need;
+    return 0;
 }
-static NSOperatingSystemVersion f_osVer(id self, SEL _cmd) {
-    if (gSpoof) return (NSOperatingSystemVersion){26, 2, 0};
-    return ((NSOperatingSystemVersion (*)(id, SEL))o_osVer)(self, _cmd);
-}
-static BOOL f_atLeast(id self, SEL _cmd, NSOperatingSystemVersion v) {
-    if (gSpoof) return v.majorVersion < 26 || (v.majorVersion == 26 && v.minorVersion <= 2);
-    return ((BOOL (*)(id, SEL, NSOperatingSystemVersion))o_atLeast)(self, _cmd, v);
-}
-static NSString *f_osStr(id self, SEL _cmd) {
-    if (gSpoof) return @"Version 26.2 (Build 23C55)";
-    return ((NSString *(*)(id, SEL))o_osStr)(self, _cmd);
-}
-static BOOL f_resign(id self, SEL _cmd) {
-    BOOL r = ((BOOL (*)(id, SEL))o_resign)(self, _cmd);
-    if (gSeen2FA && !gSpoof) {
-        gSpoof = YES;
-        flog(">>> SPOOF ON (2FA field resigned) version now 26.2 model iPhone16,2");
+
+static int (*orig_sysctlbyname)(const char *, void *, size_t *, void *, size_t);
+static int (*orig_sysctl)(int *, u_int, void *, size_t *, void *, size_t);
+static FILE *(*orig_fopen)(const char *, const char *);
+static FILE *(*orig_fopen_extsn)(const char *, const char *);
+static CFReadStreamRef (*orig_CFReadStreamCreateWithFile)(CFAllocatorRef, CFURLRef);
+static NSString *(*orig_METAOSGetVersionString)(void);
+typedef CFDictionaryRef (*CFCopyFn)(void);
+static CFCopyFn orig_CFCopySystemVersionDictionary;
+
+static int my_sysctlbyname(const char *name, void *oldp, size_t *oldlenp, void *newp, size_t newlen) {
+    if (name && !newp && oldlenp) {
+        if (!strcmp(name, "kern.osproductversion")) {
+            flog("hit sysctlbyname kern.osproductversion -> %s", kFakeVersion.UTF8String);
+            return writeSysctlString(kFakeVersion.UTF8String, oldp, oldlenp);
+        }
+        if (!strcmp(name, "kern.osversion")) {
+            flog("hit sysctlbyname kern.osversion -> %s", kFakeBuild.UTF8String);
+            return writeSysctlString(kFakeBuild.UTF8String, oldp, oldlenp);
+        }
     }
+    return (orig_sysctlbyname ?: sysctlbyname)(name, oldp, oldlenp, newp, newlen);
+}
+
+static BOOL mibMatches(int *name, u_int namelen, int *mib, size_t mibLen) {
+    if (!name || !mibLen || namelen != mibLen) return NO;
+    return memcmp(name, mib, mibLen * sizeof(int)) == 0;
+}
+
+static int my_sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp, void *newp, size_t newlen) {
+    if (!newp && oldlenp) {
+        if (mibMatches(name, namelen, gVersionMIB, gVersionMIBLen)) {
+            flog("hit sysctl MIB kern.osproductversion -> %s", kFakeVersion.UTF8String);
+            return writeSysctlString(kFakeVersion.UTF8String, oldp, oldlenp);
+        }
+        if (mibMatches(name, namelen, gBuildMIB, gBuildMIBLen)) {
+            flog("hit sysctl MIB kern.osversion -> %s", kFakeBuild.UTF8String);
+            return writeSysctlString(kFakeBuild.UTF8String, oldp, oldlenp);
+        }
+    }
+    return (orig_sysctl ?: sysctl)(name, namelen, oldp, oldlenp, newp, newlen);
+}
+
+static BOOL isSystemVersionPath(id pathOrURL) {
+    NSString *p = nil;
+    if ([pathOrURL isKindOfClass:[NSURL class]]) {
+        NSURL *u = (NSURL *)pathOrURL;
+        if (!u.isFileURL) return NO;
+        p = u.path;
+    } else if ([pathOrURL isKindOfClass:[NSString class]]) {
+        p = (NSString *)pathOrURL;
+    }
+    if (!p.length) return NO;
+    return [[p stringByStandardizingPath] isEqualToString:@"/System/Library/CoreServices/SystemVersion.plist"];
+}
+
+static NSDictionary *rewritePlistDict(NSDictionary *dict) {
+    if (![dict isKindOfClass:[NSDictionary class]]) return dict;
+    NSMutableDictionary *mut = [dict mutableCopy];
+    mut[@"ProductVersion"] = kFakeVersion;
+    mut[@"ProductBuildVersion"] = kFakeBuild;
+    return [dict isKindOfClass:[NSMutableDictionary class]] ? mut : [mut copy];
+}
+
+static NSData *rewritePlistData(NSData *data, id pathOrURL) {
+    if (!data || !isSystemVersionPath(pathOrURL)) return data;
+    flog("hit SystemVersion.plist data read");
+    if (gPlistSnapshot) return [data isKindOfClass:[NSMutableData class]] ? [gPlistSnapshot mutableCopy] : gPlistSnapshot;
+    return data;
+}
+
+static void preparePlistSnapshot(void) {
+    NSData *data = [NSData dataWithContentsOfFile:@"/System/Library/CoreServices/SystemVersion.plist"];
+    if (!data) return;
+    id parsed = [NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:nil];
+    if (![parsed isKindOfClass:[NSDictionary class]]) return;
+    NSData *out = [NSPropertyListSerialization dataWithPropertyList:rewritePlistDict(parsed)
+                                                             format:NSPropertyListXMLFormat_v1_0 options:0 error:nil];
+    if (!out) return;
+    gPlistSnapshot = out;
+    NSString *caches = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES) firstObject];
+    if (!caches.length) return;
+    NSString *dir = [caches stringByAppendingPathComponent:@"FakeOS"];
+    NSString *path = [dir stringByAppendingPathComponent:@"SystemVersion.plist"];
+    if ([[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil] &&
+        [out writeToFile:path options:NSDataWritingAtomic error:nil]) {
+        snprintf(gPlistSnapshotPath, sizeof(gPlistSnapshotPath), "%s", path.fileSystemRepresentation);
+    }
+}
+
+static FILE *redirectFopen(const char *path, const char *mode, FILE *(*fn)(const char *, const char *)) {
+    if (gPlistSnapshotPath[0] && path && mode && mode[0] == 'r' && !strchr(mode, '+') &&
+        strcmp(path, "/System/Library/CoreServices/SystemVersion.plist") == 0) {
+        flog("hit fopen SystemVersion.plist");
+        FILE *f = fn(gPlistSnapshotPath, mode);
+        if (f) return f;
+    }
+    return fn(path, mode);
+}
+static FILE *my_fopen(const char *path, const char *mode) {
+    return redirectFopen(path, mode, orig_fopen ?: fopen);
+}
+static FILE *my_fopen_extsn(const char *path, const char *mode) {
+    return redirectFopen(path, mode, orig_fopen_extsn ?: orig_fopen ?: fopen);
+}
+
+static CFReadStreamRef my_CFReadStreamCreateWithFile(CFAllocatorRef alloc, CFURLRef url) {
+    if (gPlistSnapshot && url && isSystemVersionPath((__bridge NSURL *)url)) {
+        flog("hit CFReadStreamCreateWithFile SystemVersion.plist");
+        return CFReadStreamCreateWithBytesNoCopy(alloc, gPlistSnapshot.bytes,
+                                                 (CFIndex)gPlistSnapshot.length, kCFAllocatorNull);
+    }
+    return (orig_CFReadStreamCreateWithFile ?: CFReadStreamCreateWithFile)(alloc, url);
+}
+
+static CFDictionaryRef my_CFCopySystemVersionDictionary(void) {
+    CFCopyFn f = orig_CFCopySystemVersionDictionary;
+    if (!f) f = (CFCopyFn)dlsym(RTLD_DEFAULT, "CFCopySystemVersionDictionary");
+    if (!f) return NULL;
+    CFDictionaryRef d = f();
+    if (!d) return NULL;
+    flog("hit CFCopySystemVersionDictionary");
+    NSDictionary *rewritten = rewritePlistDict((__bridge NSDictionary *)d);
+    CFRelease(d);
+    return (__bridge_retained CFDictionaryRef)rewritten;
+}
+
+static NSString *my_METAOSGetVersionString(void) {
+    flog("hit METAOSGetVersionString -> %s", kFakeVersion.UTF8String);
+    return kFakeVersion;
+}
+
+static NSString *rewriteNetworkString(NSString *s) {
+    if (![s isKindOfClass:[NSString class]] || !s.length) return s;
+    NSString *r = s;
+    if (gRealVersion.length) r = [r stringByReplacingOccurrencesOfString:gRealVersion withString:kFakeVersion];
+    if (gRealBuild.length) r = [r stringByReplacingOccurrencesOfString:gRealBuild withString:kFakeBuild];
+    r = [r stringByReplacingOccurrencesOfString:@"18_7_2" withString:@"18_7_12"];
+    r = [r stringByReplacingOccurrencesOfString:@"FBSV/18.7.2" withString:@"FBSV/18.7.12"];
     return r;
 }
-static void f_didAppear(id self, SEL _cmd, BOOL animated) {
-    const char *name = class_getName([self class]);
-    flog("viewDidAppear %s", name);
-    if (name && strstr(name, "TwoFactorCode")) {
-        gSeen2FA = YES;
-        gSpoof = YES;
-        flog(">>> SPOOF ON at 2FA screen seen (before submit) version 26.2 model iPhone16,2");
-    }
-    ((void (*)(id, SEL, BOOL))o_didAppear)(self, _cmd, animated);
+
+static IMP o_dictFile, o_dictURL, o_dataFile, o_dataURL, o_setHdr, o_addHdr, o_setBody;
+static id f_dictFile(id self, SEL _cmd, NSString *path) {
+    id res = ((id (*)(id, SEL, NSString *))o_dictFile)(self, _cmd, path);
+    if (isSystemVersionPath(path)) { flog("hit NSDictionary SystemVersion.plist"); return rewritePlistDict(res); }
+    return res;
+}
+static id f_dictURL(id self, SEL _cmd, NSURL *url) {
+    id res = ((id (*)(id, SEL, NSURL *))o_dictURL)(self, _cmd, url);
+    if (isSystemVersionPath(url)) { flog("hit NSDictionary URL SystemVersion.plist"); return rewritePlistDict(res); }
+    return res;
+}
+static id f_dataFile(id self, SEL _cmd, NSString *path) {
+    id res = ((id (*)(id, SEL, NSString *))o_dataFile)(self, _cmd, path);
+    return rewritePlistData(res, path);
+}
+static id f_dataURL(id self, SEL _cmd, NSURL *url) {
+    id res = ((id (*)(id, SEL, NSURL *))o_dataURL)(self, _cmd, url);
+    return rewritePlistData(res, url);
 }
 static void f_setHdr(id self, SEL _cmd, NSString *value, NSString *field) {
-    NSString *v = rewrite(value);
-    if (gFakeUUID && field && [field.lowercaseString containsString:@"device-id"]) v = gFakeUUID;
-    dumpHeader(field, v);
-    if (![v isEqual:value]) flog("rewrite header %s", field.UTF8String);
+    NSString *v = rewriteNetworkString(value);
+    if (![v isEqual:value]) flog("rewrite header %s", field.UTF8String ?: "?");
     ((void (*)(id, SEL, NSString *, NSString *))o_setHdr)(self, _cmd, v, field);
 }
 static void f_addHdr(id self, SEL _cmd, NSString *value, NSString *field) {
-    NSString *v = rewrite(value);
-    if (gFakeUUID && field && [field.lowercaseString containsString:@"device-id"]) v = gFakeUUID;
-    dumpHeader(field, v);
-    if (![v isEqual:value]) flog("rewrite add-header %s", field.UTF8String);
+    NSString *v = rewriteNetworkString(value);
+    if (![v isEqual:value]) flog("rewrite add-header %s", field.UTF8String ?: "?");
     ((void (*)(id, SEL, NSString *, NSString *))o_addHdr)(self, _cmd, v, field);
 }
 static void f_setBody(id self, SEL _cmd, NSData *body) {
     NSData *b = body;
-    if (body.length) {
+    if (body.length && body.length < 1048576) {
         NSString *s = [[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding];
         if (s) {
-            NSString *r = rewrite(s);
-            if (gFakeUUID) {
-                NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"(\"(device_id|family_device_id)\"\\s*:\\s*\")[^\"]*(\")" options:0 error:nil];
-                if (re) r = [re stringByReplacingMatchesInString:r options:0 range:NSMakeRange(0,r.length) withTemplate:[NSString stringWithFormat:@"$1%@$3", gFakeUUID]];
-            }
-            if (gSpoof) flog("POST2FA body = %s", redactBody(r).UTF8String);
-            if (![r isEqual:s]) {
-                flog("rewrite HTTP body (%lu bytes)", (unsigned long)body.length);
-                b = [r dataUsingEncoding:NSUTF8StringEncoding];
-            }
+            NSString *r = rewriteNetworkString(s);
+            if (![r isEqual:s]) { flog("rewrite HTTP body (%lu bytes)", (unsigned long)body.length); b = [r dataUsingEncoding:NSUTF8StringEncoding]; }
         }
     }
     ((void (*)(id, SEL, NSData *))o_setBody)(self, _cmd, b);
 }
 
-static void swizzle(Class cls, SEL sel, IMP imp, IMP *orig) {
+static void swizzleClass(Class cls, SEL sel, IMP imp, IMP *orig) {
+    Method m = class_getClassMethod(cls, sel);
+    if (m) *orig = method_setImplementation(m, imp);
+}
+static void swizzleInstance(Class cls, SEL sel, IMP imp, IMP *orig) {
     Method m = class_getInstanceMethod(cls, sel);
     if (m) *orig = method_setImplementation(m, imp);
 }
 
-extern int sysctlbyname(const char *, void *, size_t *, void *, size_t);
-static int my_sysctlbyname(const char *name, void *oldp, size_t *oldlenp, void *newp, size_t newlen) {
-    if (gSpoof && name && oldp && oldlenp) {
-        const char *fake = NULL;
-        if (!strcmp(name, "kern.osproductversion")) fake = "26.2";
-        else if (!strcmp(name, "kern.osversion")) fake = "23C55";
-        else if (!strcmp(name, "hw.machine") || !strcmp(name, "hw.model")) fake = "iPhone16,2";
-        if (fake) {
-            size_t need = strlen(fake) + 1;
-            if (*oldlenp >= need) { memcpy(oldp, fake, need); *oldlenp = need; return 0; }
-            *oldlenp = need; return -1;
-        }
+__attribute__((constructor)) static void fakeos_init(void) {
+    @autoreleasepool {
+        gRealVersion = readSysctlString("kern.osproductversion") ?: UIDevice.currentDevice.systemVersion;
+        gRealBuild = readSysctlString("kern.osversion") ?: @"";
+        NSString *machine = readSysctlString("hw.machine") ?: @"?";
+        size_t count = CTL_MAXNAME;
+        if (sysctlnametomib("kern.osversion", gBuildMIB, &count) == 0) gBuildMIBLen = count;
+        count = CTL_MAXNAME;
+        if (sysctlnametomib("kern.osproductversion", gVersionMIB, &count) == 0) gVersionMIBLen = count;
+        preparePlistSnapshot();
+        flog("=== FakeOS v33 WAImmortal-style bundle=%s machine=%s real=%s/%s report=%s/%s ===",
+             NSBundle.mainBundle.bundleIdentifier.UTF8String ?: "?",
+             machine.UTF8String, gRealVersion.UTF8String, gRealBuild.UTF8String,
+             kFakeVersion.UTF8String, kFakeBuild.UTF8String);
+        flog("METAOSGetVersionString present=%d", dlsym(RTLD_DEFAULT, "METAOSGetVersionString") != NULL);
+
+        swizzleClass(NSDictionary.class, @selector(dictionaryWithContentsOfFile:), (IMP)f_dictFile, &o_dictFile);
+        swizzleClass(NSDictionary.class, @selector(dictionaryWithContentsOfURL:), (IMP)f_dictURL, &o_dictURL);
+        swizzleClass(NSData.class, @selector(dataWithContentsOfFile:), (IMP)f_dataFile, &o_dataFile);
+        swizzleClass(NSData.class, @selector(dataWithContentsOfURL:), (IMP)f_dataURL, &o_dataURL);
+        swizzleInstance(NSMutableURLRequest.class, @selector(setValue:forHTTPHeaderField:), (IMP)f_setHdr, &o_setHdr);
+        swizzleInstance(NSMutableURLRequest.class, @selector(addValue:forHTTPHeaderField:), (IMP)f_addHdr, &o_addHdr);
+        swizzleInstance(NSMutableURLRequest.class, @selector(setHTTPBody:), (IMP)f_setBody, &o_setBody);
+
+        struct fakeos_rebinding rebindings[] = {
+            {"sysctlbyname", (void *)my_sysctlbyname, (void **)&orig_sysctlbyname},
+            {"sysctl", (void *)my_sysctl, (void **)&orig_sysctl},
+            {"fopen", (void *)my_fopen, (void **)&orig_fopen},
+            {"fopen$DARWIN_EXTSN", (void *)my_fopen_extsn, (void **)&orig_fopen_extsn},
+            {"CFReadStreamCreateWithFile", (void *)my_CFReadStreamCreateWithFile, (void **)&orig_CFReadStreamCreateWithFile},
+            {"CFCopySystemVersionDictionary", (void *)my_CFCopySystemVersionDictionary, (void **)&orig_CFCopySystemVersionDictionary},
+            {"METAOSGetVersionString", (void *)my_METAOSGetVersionString, (void **)&orig_METAOSGetVersionString},
+        };
+        fakeos_rebind_symbols(rebindings, sizeof(rebindings) / sizeof(rebindings[0]));
+        flog("hooks installed (network-only spoof ON from launch)");
     }
-    return sysctlbyname(name, oldp, oldlenp, newp, newlen);
-}
-typedef CFDictionaryRef (*CFCopyFn)(void);
-static CFCopyFn realCFCopy(void){return (CFCopyFn)dlsym(RTLD_DEFAULT,"CFCopySystemVersionDictionary");}
-static CFDictionaryRef my_CFCopySystemVersionDictionary(void) {
-    CFCopyFn f=realCFCopy(); if(!f) return NULL; CFDictionaryRef d = f();
-    if (!gSpoof || !d) return d;
-    NSMutableDictionary *m = [(__bridge NSDictionary *)d mutableCopy];
-    CFRelease(d);
-    m[@"ProductVersion"] = @"26.2";
-    m[@"ProductBuildVersion"] = @"23C55";
-    return (__bridge_retained CFDictionaryRef)m;
-}
-typedef struct { const void *replacement; const void *replacee; } interpose_t;
-__attribute__((used)) static const interpose_t interposers[]
-    __attribute__((section("__DATA,__interpose"))) = {
-    {(const void *)my_sysctlbyname, (const void *)sysctlbyname},
-};
-
-static id pf_nil(id self, SEL _cmd) { return nil; }
-static long pf_zero(id self, SEL _cmd) { return 0; }
-
-__attribute__((constructor)) static void init31(void) {
-    gFakeUUID = [NSUUID UUID].UUIDString;
-    flog("=== FakeOS v32 (no alert block; lazy regex; redacted post-2FA dump; model iPhone16,2; spoof after 2FA) bundle=%s ===",
-         NSBundle.mainBundle.bundleIdentifier.UTF8String);
-    swizzle(UIDevice.class, @selector(systemVersion), (IMP)f_sysVer, &o_sysVer);
-    swizzle(NSProcessInfo.class, @selector(operatingSystemVersion), (IMP)f_osVer, &o_osVer);
-    swizzle(NSProcessInfo.class, @selector(isOperatingSystemAtLeastVersion:), (IMP)f_atLeast, &o_atLeast);
-    swizzle(NSProcessInfo.class, @selector(operatingSystemVersionString), (IMP)f_osStr, &o_osStr);
-    swizzle(UITextField.class, @selector(resignFirstResponder), (IMP)f_resign, &o_resign);
-    swizzle(UIViewController.class, @selector(viewDidAppear:), (IMP)f_didAppear, &o_didAppear);
-    swizzle(NSMutableURLRequest.class, @selector(setValue:forHTTPHeaderField:), (IMP)f_setHdr, &o_setHdr);
-    swizzle(NSMutableURLRequest.class, @selector(addValue:forHTTPHeaderField:), (IMP)f_addHdr, &o_addHdr);
-    swizzle(NSMutableURLRequest.class, @selector(setHTTPBody:), (IMP)f_setBody, &o_setBody);
-    Class g = objc_getClass("UIWindowSceneGeometry");
-    if (g && !class_getInstanceMethod(g, @selector(coordinateSpace)))
-        class_addMethod(g, @selector(coordinateSpace), (IMP)pf_nil, "@@:");
-    Class f = objc_getClass("_UIFormSheetPresentationController");
-    if (f && !class_getInstanceMethod(f, @selector(preferredPlacement)))
-        class_addMethod(f, @selector(preferredPlacement), (IMP)pf_zero, "q@:");
-    flog("hooks installed (spoof OFF)");
 }
