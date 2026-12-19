@@ -1,4 +1,4 @@
-# Adsterra revenue viewer IPA v1.2 2026-12-19
+# Adsterra revenue viewer IPA v1.3 2026-12-19
 all:
 	set -euo pipefail; \
 	echo "::notice::stage xcode"; xcodebuild -version; \
