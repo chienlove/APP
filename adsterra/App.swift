@@ -124,8 +124,9 @@ final class Model: ObservableObject {
                 for i in pls.indices { if let n = names[pls[i].label] { pls[i].label = n } }
             }
             placements = pls.sorted { $0.revenue > $1.revenue }
-let allTime = try await fetch(token: token, start: Date(timeIntervalSince1970: 1577836800), end: now, group: "domain")
-            totalAll = sum(allTime, "Tổng doanh thu")
+if let allTime = try? await fetch(token: token, start: cal.date(byAdding: .day, value: -364, to: now)!, end: now, group: "domain") {
+                totalAll = sum(allTime, "Tổng doanh thu")
+            }
             let monthStart = cal.date(from: cal.dateComponents([.year, .month], from: now))!
             thisMonth = sum(d30.filter { $0.label >= f.string(from: monthStart) }, "Tháng này")
             domains = try await fetch(token: token, start: cal.date(byAdding: .day, value: -6, to: now)!, end: now, group: "domain").sorted { $0.revenue > $1.revenue }
