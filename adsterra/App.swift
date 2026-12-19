@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 struct Row: Identifiable {
     let id = UUID()
@@ -17,6 +18,9 @@ final class Model: ObservableObject {
     @Published var week = Row(label: "7 ngày")
     @Published var month = Row(label: "30 ngày")
     @Published var daily: [Row] = []
+    @Published var prevWeek = Row(label: "7 ngày trước")
+    @Published var domains: [Row] = []
+    @Published var custom = Row(label: "Khoảng đã chọn")
     @Published var placements: [Row] = []
     @Published var countries: [Row] = []
     @Published var error = ""
@@ -86,6 +90,12 @@ final class Model: ObservableObject {
         return r
     }
 
+    func loadCustom(token: String, start: Date, end: Date) async {
+        if let rows = try? await fetch(token: token, start: start, end: end, group: "date") {
+            custom = sum(rows, "Khoảng đã chọn")
+        }
+    }
+
     func load(token: String) async {
         guard !token.isEmpty else { error = "Chưa nhập token API."; return }
         loading = true
@@ -93,7 +103,9 @@ final class Model: ObservableObject {
         let cal = Calendar(identifier: .gregorian)
         let now = Date()
         do {
-            let d30 = try await fetch(token: token, start: cal.date(byAdding: .day, value: -29, to: now)!, end: now, group: "date")
+            let d37 = try await fetch(token: token, start: cal.date(byAdding: .day, value: -36, to: now)!, end: now, group: "date")
+            let last30 = Set((0..<30).map { let f2 = DateFormatter(); f2.dateFormat = "yyyy-MM-dd"; f2.timeZone = TimeZone(identifier: "UTC"); return f2.string(from: cal.date(byAdding: .day, value: -$0, to: now)!) })
+            let d30 = d37.filter { last30.contains($0.label) }
             let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC")
             let todayStr = f.string(from: now)
             let yStr = f.string(from: cal.date(byAdding: .day, value: -1, to: now)!)
@@ -103,11 +115,14 @@ final class Model: ObservableObject {
             week = sum(d30.filter { last7.contains($0.label) }, "7 ngày")
             month = sum(d30, "30 ngày")
             daily = d30.filter { last7.contains($0.label) }.sorted { $0.label < $1.label }
+            let prev7 = Set((7..<14).map { f.string(from: cal.date(byAdding: .day, value: -$0, to: now)!) })
+            prevWeek = sum(d37.filter { prev7.contains($0.label) }, "7 ngày trước")
             var pls = try await fetch(token: token, start: cal.date(byAdding: .day, value: -6, to: now)!, end: now, group: "placement")
             if let names = try? await placementNames(token: token) {
                 for i in pls.indices { if let n = names[pls[i].label] { pls[i].label = n } }
             }
             placements = pls.sorted { $0.revenue > $1.revenue }
+            domains = try await fetch(token: token, start: cal.date(byAdding: .day, value: -6, to: now)!, end: now, group: "domain").sorted { $0.revenue > $1.revenue }
             countries = try await fetch(token: token, start: cal.date(byAdding: .day, value: -6, to: now)!, end: now, group: "country").sorted { $0.revenue > $1.revenue }
             let tf = DateFormatter(); tf.dateFormat = "HH:mm dd/MM"
             updated = tf.string(from: now)
@@ -210,10 +225,46 @@ struct ListSection: View {
     }
 }
 
+
+struct CompareCard: View {
+    let title: String
+    let now: Double
+    let before: Double
+    var pct: Double { before > 0 ? (now - before) / before * 100 : 0 }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption).foregroundColor(.secondary)
+            HStack(spacing: 4) {
+                Image(systemName: pct >= 0 ? "arrow.up.right" : "arrow.down.right")
+                Text(String(format: "%+.1f%%", pct)).bold()
+            }
+            .foregroundColor(pct >= 0 ? .green : .red)
+            Text("\(money(now)) so với \(money(before))").font(.caption2).foregroundColor(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(18)
+    }
+}
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
 struct ContentView: View {
     @AppStorage("adsterraToken") var token = ""
     @StateObject var model = Model()
     @State var showSettings = false
+    @AppStorage("vndRate") var vndRate = 26000.0
+    @State var startDate = Calendar.current.date(byAdding: .day, value: -6, to: Date())!
+    @State var endDate = Date()
+    @State var shareItems: [Any] = []
+    @State var showShare = false
 
     var body: some View {
         NavigationView {
@@ -260,9 +311,34 @@ struct ContentView: View {
                         StatCard(row: model.today, icon: "sun.max")
                     }
 
+
+                    HStack(spacing: 12) {
+                        CompareCard(title: "Hôm nay so hôm qua", now: model.today.revenue, before: model.yesterday.revenue)
+                        CompareCard(title: "7 ngày so 7 ngày trước", now: model.week.revenue, before: model.prevWeek.revenue)
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Khoảng ngày tùy chọn").font(.headline)
+                        DatePicker("Từ ngày", selection: $startDate, displayedComponents: .date)
+                        DatePicker("Đến ngày", selection: $endDate, displayedComponents: .date)
+                        HStack {
+                            Text(money(model.custom.revenue)).font(.title3).bold()
+                            Text("≈ \(Int(model.custom.revenue * vndRate).formatted())đ").foregroundColor(.secondary)
+                            Spacer()
+                            Button("Xem") { Task { await model.loadCustom(token: token, start: startDate, end: endDate) } }
+                                .buttonStyle(.borderedProminent)
+                        }
+                        Text("Quy đổi: hôm nay ≈ \(Int(model.today.revenue * vndRate).formatted())đ · 30 ngày ≈ \(Int(model.month.revenue * vndRate).formatted())đ")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
+                    .padding(16)
+                    .background(Color(.secondarySystemBackground))
+                    .cornerRadius(18)
                     if !model.daily.isEmpty { Chart7(rows: model.daily) }
                     if !model.placements.isEmpty {
                         ListSection(title: "Theo vị trí quảng cáo · 7 ngày", rows: model.placements, limit: 10)
+                    }
+                    if !model.domains.isEmpty {
+                        ListSection(title: "Theo tên miền · 7 ngày", rows: model.domains, limit: 10)
                     }
                     if !model.countries.isEmpty {
                         ListSection(title: "Theo quốc gia · 7 ngày", rows: model.countries, limit: 15)
@@ -276,10 +352,20 @@ struct ContentView: View {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { Task { await model.load(token: token) } } label: { Image(systemName: "arrow.clockwise") }
+                    HStack {
+                        Button {
+                            let csv = "date,revenue,impressions,clicks\n" + model.daily.map { "\($0.label),\($0.revenue),\(Int($0.impressions)),\(Int($0.clicks))" }.joined(separator: "\n")
+                            let url = FileManager.default.temporaryDirectory.appendingPathComponent("adsterra-7-ngay.csv")
+                            try? csv.write(to: url, atomically: true, encoding: .utf8)
+                            shareItems = [url]
+                            showShare = true
+                        } label: { Image(systemName: "square.and.arrow.up") }
+                        Button { Task { await model.load(token: token) } } label: { Image(systemName: "arrow.clockwise") }
+                    }
                 }
             }
             .refreshable { await model.load(token: token) }
+            .sheet(isPresented: $showShare) { ShareSheet(items: shareItems) }
             .task { if token.isEmpty { showSettings = true } else { await model.load(token: token) } }
             .sheet(isPresented: $showSettings) {
                 NavigationView {
@@ -289,6 +375,28 @@ struct ContentView: View {
                             TextField("Dán token vào đây", text: $token)
                                 .autocapitalization(.none)
                                 .disableAutocorrection(true)
+                        }
+                        Section(header: Text("Quy đổi tiền Việt")) {
+                            HStack {
+                                Text("1 đô =")
+                                TextField("26000", value: $vndRate, format: .number)
+                                    .keyboardType(.numberPad)
+                                Text("đồng")
+                            }
+                        }
+                        Section(header: Text("Nhắc buổi sáng")) {
+                            Button("Bật nhắc 8 giờ sáng xem doanh thu") {
+                                UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { ok, _ in
+                                    guard ok else { return }
+                                    var c = DateComponents(); c.hour = 8; c.minute = 0
+                                    let trigger = UNCalendarNotificationTrigger(dateMatching: c, repeats: true)
+                                    let content = UNMutableNotificationContent()
+                                    content.title = "Doanh thu Adsterra"
+                                    content.body = "Mở app xem doanh thu hôm qua nhé anh."
+                                    let req = UNNotificationRequest(identifier: "adsterra-morning", content: content, trigger: trigger)
+                                    UNUserNotificationCenter.current().add(req)
+                                }
+                            }
                         }
                         Button("Lưu và tải doanh thu") {
                             showSettings = false
