@@ -1,38 +1,16 @@
-# SideStore vi4.6 force-anisette 2026-12-18 (force Mac OS X client info, on-device anisette off by default)
+# Adsterra revenue viewer IPA 2026-12-19
 all:
 	set -euo pipefail; \
-	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
-	rm -rf upstream; \
-	echo "::notice::stage clone"; git clone --filter=blob:none https://github.com/SideStore/SideStore.git upstream; \
-	git -C upstream checkout 613382511840fe3a8bcbb604eeb16edee492ce8e; \
-	echo "::notice::stage submodule"; git -C upstream submodule update --init --recursive; \
-	actual="$$(git -C upstream/Dependencies/minimuxer rev-parse HEAD)"; \
-	echo "minimuxer HEAD: $$actual"; \
-	test "$$actual" = "f7799c48a95a09ec4c94a8df58b0a55e0d8bb2bb"; \
-	echo "::notice::stage patch"; curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/minimuxer-heartbeat.patch -o /tmp/minimuxer-heartbeat.patch; \
-	git -C upstream/Dependencies/minimuxer apply --check /tmp/minimuxer-heartbeat.patch; \
-	git -C upstream/Dependencies/minimuxer apply /tmp/minimuxer-heartbeat.patch; \
-	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/sidestore-vi.patch -o /tmp/sidestore-vi.patch; \
-	git -C upstream apply --check /tmp/sidestore-vi.patch; \
-	git -C upstream apply /tmp/sidestore-vi.patch; \
-	grep -Fq 'Mac OS X;26.6;25F84' upstream/SideStore/AppConstants.swift; \
-	grep -Fq 'let resolvedClientInfo   = AppConstants.Anisette.defaultClientInfo' upstream/SideStore/Core/Anisette/AnisetteConfigManager.swift; \
-	grep -Fq 'useOnDeviceAnisette): false' 'upstream/AltStore/Core/Extensions/UserDefaults+AltStore.swift'; \
-	grep -Fq 'Việt hóa: Chien Love' upstream/AltStore/Settings/SettingsViewController.swift; \
-	grep -Fq 'holdLockdownHeartbeat(serviceName: serviceName)' upstream/Dependencies/minimuxer/DeviceGateway/idevice/IdeviceGateway.swift; \
-	echo "::notice::stage tools"; mkdir -p /tmp/tools; arch="$$(uname -m)"; case "$$arch" in arm64) asset=ldid_macosx_arm64;; x86_64) asset=ldid_macosx_x86_64;; *) echo "::error::unsupported arch $$arch"; exit 1;; esac; curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$$asset" -o /tmp/tools/ldid; chmod +x /tmp/tools/ldid; printf '#!/bin/sh\nexec cat\n' > /tmp/tools/xcbeautify; chmod +x /tmp/tools/xcbeautify; export PATH="/tmp/tools:$$PATH"; command -v ldid; command -v xcbeautify; ldid 2>&1 | head -1 || true; \
-	echo "::notice::stage build"; cd upstream; \
-	version="$$(python3 scripts/ci/workflow.py get-marketing-version)"; \
-	python3 scripts/ci/workflow.py set-marketing-version "$${version}-vi4.6"; \
-	status=0; { set -e; mkdir -p build/logs; echo "::notice::stage make-build"; NSUnbufferedIO=YES make -B build 2>&1 | tee build/logs/build.log | xcbeautify --renderer github-actions; echo "::notice::stage fakesign"; make fakesign | tee -a build/logs/build.log; echo "::notice::stage ipa"; make ipa | tee -a build/logs/build.log; } > /tmp/sidestore-build.log 2>&1 || status=$$?; cp /tmp/sidestore-build.log /tmp/app_build.log; tail -120 /tmp/sidestore-build.log; echo "::notice::build-status $$status"; test $$status -eq 0 || python3 -c "import pathlib; lines=[]; [lines.extend(pathlib.Path(p).read_text(errors='ignore').splitlines()) for p in ['/tmp/sidestore-build.log','build/logs/build.log'] if pathlib.Path(p).exists()]; hits=[x for x in lines if any(k in x.lower() for k in [': error:','build failed','fatal error','command failed'])][:20] or lines[-20:]; [print('::error::'+x.replace('%','%25').replace(chr(13),'%0D')[:500]) for x in hits]"; test $$status -eq 0; \
-	echo "::notice::stage post-check"; ls -lh; ls -lh *.ipa 2>/dev/null || echo "::error::no ipa in upstream root"; \
-	test -f SideStore.ipa; \
-	cp SideStore.ipa ../APP.ipa; \
-	cd ..; \
-	unzip -l APP.ipa > /tmp/ipa-list.txt; grep -Fq 'Payload/SideStore.app/SideStore' /tmp/ipa-list.txt; echo "::notice::ipa-list-ok"; \
-	rm -rf /tmp/ipa-check; mkdir -p /tmp/ipa-check; \
-	unzip -q APP.ipa 'Payload/SideStore.app/Info.plist' -d /tmp/ipa-check; \
-	bundle_id="$$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /tmp/ipa-check/Payload/SideStore.app/Info.plist)"; \
-	echo "CFBundleIdentifier: $$bundle_id"; \
-	case "$$bundle_id" in com.SideStore.SideStore*) ;; *) echo "Unexpected bundle ID" >&2; exit 1;; esac; \
-	shasum -a 256 APP.ipa; ls -lh APP.ipa
+	echo "::notice::stage xcode"; xcodebuild -version; \
+	rm -rf work; mkdir -p work/Payload/Adsterra.app; \
+	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/adsterra-app/adsterra/App.swift -o work/App.swift; \
+	grep -Fq 'api3.adsterratools.com' work/App.swift; \
+	SDK="$$(xcrun --sdk iphoneos --show-sdk-path)"; \
+	echo "::notice::stage compile sdk=$$SDK"; \
+	xcrun -sdk iphoneos swiftc -O -target arm64-apple-ios16.0 -sdk "$$SDK" work/App.swift -o work/Payload/Adsterra.app/Adsterra; \
+	printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict>' '<key>CFBundleExecutable</key><string>Adsterra</string>' '<key>CFBundleIdentifier</key><string>net.storeios.adsterra</string>' '<key>CFBundleName</key><string>Adsterra</string>' '<key>CFBundleDisplayName</key><string>Adsterra</string>' '<key>CFBundlePackageType</key><string>APPL</string>' '<key>CFBundleShortVersionString</key><string>1.0</string>' '<key>CFBundleVersion</key><string>1</string>' '<key>LSRequiresIPhoneOS</key><true/>' '<key>MinimumOSVersion</key><string>16.0</string>' '<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>' '<key>UILaunchStoryboardName</key><string></string>' '</dict></plist>' > work/Payload/Adsterra.app/Info.plist; \
+	mkdir -p /tmp/tools; arch="$$(uname -m)"; case "$$arch" in arm64) asset=ldid_macosx_arm64;; x86_64) asset=ldid_macosx_x86_64;; *) echo "::error::unsupported arch $$arch"; exit 1;; esac; \
+	curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$$asset" -o /tmp/tools/ldid; chmod +x /tmp/tools/ldid; \
+	/tmp/tools/ldid -S work/Payload/Adsterra.app/Adsterra; \
+	cd work; zip -qry ../APP.ipa Payload; cd ..; \
+	unzip -l APP.ipa; shasum -a 256 APP.ipa; ls -lh APP.ipa
