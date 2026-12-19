@@ -21,6 +21,8 @@ final class Model: ObservableObject {
     @Published var prevWeek = Row(label: "7 ngày trước")
     @Published var domains: [Row] = []
     @Published var custom = Row(label: "Khoảng đã chọn")
+    @Published var totalAll = Row(label: "Tổng doanh thu")
+    @Published var thisMonth = Row(label: "Tháng này")
     @Published var placements: [Row] = []
     @Published var countries: [Row] = []
     @Published var error = ""
@@ -122,6 +124,10 @@ final class Model: ObservableObject {
                 for i in pls.indices { if let n = names[pls[i].label] { pls[i].label = n } }
             }
             placements = pls.sorted { $0.revenue > $1.revenue }
+let allTime = try await fetch(token: token, start: Date(timeIntervalSince1970: 1577836800), end: now, group: "domain")
+            totalAll = sum(allTime, "Tổng doanh thu")
+            let monthStart = cal.date(from: cal.dateComponents([.year, .month], from: now))!
+            thisMonth = sum(d30.filter { $0.label >= f.string(from: monthStart) }, "Tháng này")
             domains = try await fetch(token: token, start: cal.date(byAdding: .day, value: -6, to: now)!, end: now, group: "domain").sorted { $0.revenue > $1.revenue }
             countries = try await fetch(token: token, start: cal.date(byAdding: .day, value: -6, to: now)!, end: now, group: "country").sorted { $0.revenue > $1.revenue }
             let tf = DateFormatter(); tf.dateFormat = "HH:mm dd/MM"
@@ -304,6 +310,10 @@ struct ContentView: View {
                             .cornerRadius(14)
                     }
 
+                    HStack(spacing: 12) {
+                        StatCard(row: model.totalAll, icon: "banknote")
+                        StatCard(row: model.thisMonth, icon: "calendar.badge.checkmark")
+                    }
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         StatCard(row: model.yesterday, icon: "calendar.badge.clock")
                         StatCard(row: model.week, icon: "calendar")
