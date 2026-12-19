@@ -50,10 +50,12 @@ final class Model: ObservableObject {
             if items.isEmpty { items = [dict] }
         }
         return items.map { item in
-            var r = Row(label: (item[group] as? String) ?? (item["title"] as? String) ?? (item["date"] as? String) ?? "—")
-            r.impressions = num(item["impressions"])
-            r.clicks = num(item["clicks"])
-            r.revenue = num(item["revenue"])
+            let rawLabel = item[group] ?? item["title"] ?? item["date"]
+            let label = (rawLabel as? String) ?? (rawLabel as? NSNumber).map { $0.stringValue } ?? "—"
+            var r = Row(label: label)
+            r.impressions = num(item["impressions"] ?? item["impression"] ?? item["views"] ?? item["hits"])
+            r.clicks = num(item["clicks"] ?? item["click"])
+            r.revenue = num(item["revenue"] ?? item["income"] ?? item["earnings"])
             return r
         }
     }
