@@ -60,6 +60,26 @@ final class Model: ObservableObject {
         }
     }
 
+
+    func placementNames(token: String) async throws -> [String: String] {
+        let url = URL(string: "https://api3.adsterratools.com/publisher/placements.json")!
+        var req = URLRequest(url: url)
+        req.setValue(token, forHTTPHeaderField: "X-API-Key")
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, _) = try await URLSession.shared.data(for: req)
+        let json = try JSONSerialization.jsonObject(with: data)
+        var items: [[String: Any]] = []
+        if let arr = json as? [[String: Any]] { items = arr }
+        else if let dict = json as? [String: Any], let arr = dict["data"] as? [[String: Any]] { items = arr }
+        var map: [String: String] = [:]
+        for item in items {
+            let id = (item["id"] as? NSNumber)?.stringValue ?? (item["id"] as? String)
+            let title = item["title"] as? String
+            if let id, let title { map[id] = title }
+        }
+        return map
+    }
+
     func sum(_ rows: [Row], _ label: String) -> Row {
         var r = Row(label: label)
         for x in rows { r.impressions += x.impressions; r.clicks += x.clicks; r.revenue += x.revenue }
@@ -83,7 +103,11 @@ final class Model: ObservableObject {
             week = sum(d30.filter { last7.contains($0.label) }, "7 ngày")
             month = sum(d30, "30 ngày")
             daily = d30.filter { last7.contains($0.label) }.sorted { $0.label < $1.label }
-            placements = try await fetch(token: token, start: cal.date(byAdding: .day, value: -6, to: now)!, end: now, group: "placement").sorted { $0.revenue > $1.revenue }
+            var pls = try await fetch(token: token, start: cal.date(byAdding: .day, value: -6, to: now)!, end: now, group: "placement")
+            if let names = try? await placementNames(token: token) {
+                for i in pls.indices { if let n = names[pls[i].label] { pls[i].label = n } }
+            }
+            placements = pls.sorted { $0.revenue > $1.revenue }
             countries = try await fetch(token: token, start: cal.date(byAdding: .day, value: -6, to: now)!, end: now, group: "country").sorted { $0.revenue > $1.revenue }
             let tf = DateFormatter(); tf.dateFormat = "HH:mm dd/MM"
             updated = tf.string(from: now)
