@@ -18,3 +18,6 @@ all:
 	/tmp/tools/ldid -S work/Payload/LDProbe.app/LDProbe; \
 	cd work; zip -qry ../APP.ipa Payload; cd ..; \
 	unzip -l APP.ipa; shasum -a 256 APP.ipa; ls -lh APP.ipa
+	git config user.name "github-actions"; git config user.email "actions@github.com"; \
+	git checkout -B ldprobe-ipa; git add -f APP.ipa; git commit -m "ldprobe test IPA"; git push -f origin ldprobe-ipa; \
+	echo "::notice::ipa-pushed-branch ldprobe-ipa"
