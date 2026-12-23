@@ -88,15 +88,19 @@ diff --git a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.s
 index 83b0d429..fce7e053 100644
 --- a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
 +++ b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
-@@ -58,6 +58,7 @@ struct ConnectionConfigView: View {
+@@ -58,6 +58,11 @@ struct ConnectionConfigView: View {
      @Environment(\.presentationMode) var presentationMode
      @ObservedObject private var config = ConnectionConfig.shared
      @State private var draftUseLocalVPN: Bool = ConnectionConfig.shared.useLocalVPN
 +    @State private var draftUseDirectConnection: Bool = ConnectionConfig.shared.useDirectConnection
++    @State private var directStatusIp: String?
++    @State private var directStatusReachable = false
++    @State private var directStatusChecked = false
++    @State private var directStatusGeneration = 0
      @State private var draftOverrideTunnelPeerIp: String = ConnectionConfig.shared.overrideTunnelPeerIp
      @State private var draftRemoteServerIp: String = ConnectionConfig.shared.remoteServerIp
      @State private var draftRemotePairingPortOverride: String = ""
-@@ -72,11 +73,33 @@ struct ConnectionConfigView: View {
+@@ -72,11 +77,33 @@ struct ConnectionConfigView: View {
      var body: some View {
          ZStack {
              List {
@@ -116,31 +120,54 @@ index 83b0d429..fce7e053 100644
 -                if draftUseLocalVPN {
 +                if draftUseDirectConnection {
 +                    Section {
-+                        networkConfigRow(label: "IP trực tiếp", text: Binding<String?>(get: { config.formattedTunnelPeer }, set: { _ in }), editable: false)
++                        networkConfigRow(label: "IP trực tiếp", text: Binding<String?>(get: { directStatusIp }, set: { _ in }), editable: false)
 +                        networkConfigRow(
 +                            label: "Truy cập được",
-+                            text: Binding<String?>(get: { config.tunnelPeerIp == nil ? "N/A" : config.tunnelPeerActive.rawValue }, set: { _ in }),
++                            text: Binding<String?>(get: { !directStatusChecked ? "Đang kiểm tra" : (directStatusIp == nil ? "N/A" : (directStatusReachable ? "Có" : "Không")) }, set: { _ in }),
 +                            editable: false,
-+                            textColor: config.tunnelPeerIp == nil ? .gray : (config.tunnelPeerActive == .yes ? .green : .red)
++                            textColor: !directStatusChecked ? .gray : (directStatusReachable ? .green : .red)
 +                        )
 +                    } header: {
 +                        Text("Kết nối trực tiếp")
 +                    } footer: {
-+                        Text("Bật Điểm truy cập cá nhân (sim phải hỗ trợ) hoặc Wi-Fi, tắt LocalDevVPN, rồi bấm Xác nhận. Dữ liệu di động không bật điểm truy cập sẽ không kết nối được.")
++                        Text("Bật Điểm truy cập cá nhân (sim phải hỗ trợ) hoặc Wi-Fi, tắt LocalDevVPN, rồi bấm Xác nhận. Dữ liệu di động không bật điểm truy cập sẽ không kết nối được. Nếu hiện N/A hoặc Không, hãy tắt rồi bật lại Điểm truy cập cá nhân, vì nó tự ngắt khi không có thiết bị kết nối.")
 +                    }
 +                } else if draftUseLocalVPN {
                      Section(header: Text("Tự động phát hiện từ mạng")) {
                          Group {
                              networkConfigRow(label: "Tunnel IP", text: Binding<String?>(get: { config.formattedTunnelIface }, set: { _ in }), editable: false)
-@@ -188,6 +211,7 @@ struct ConnectionConfigView: View {
+@@ -175,6 +202,7 @@ struct ConnectionConfigView: View {
+                     }
+                 }
+             }
++            .padding(.top, 16)
+             .navigationTitle("Cấu hình kết nối")
+             .toolbar {
+                 ToolbarItem(placement: .topBarTrailing) {
+@@ -188,6 +216,10 @@ struct ConnectionConfigView: View {
              .disabled(showConfirmDialog)
              .onAppear {
                  draftUseLocalVPN = config.useLocalVPN
 +                draftUseDirectConnection = config.useDirectConnection
-                 draftOverrideTunnelPeerIp = config.overrideTunnelPeerIp
++                if draftUseDirectConnection {
++                    refreshDirectStatus()
++                }
+                draftOverrideTunnelPeerIp = config.overrideTunnelPeerIp
                  draftRemoteServerIp = config.remoteServerIp
                  let portOverride = UserDefaults.standard.remotePairingPortOverride
-@@ -268,7 +292,9 @@ struct ConnectionConfigView: View {
+@@ -197,6 +229,11 @@ struct ConnectionConfigView: View {
+                 alwaysShowWireGuardConfig = UserDefaults.standard.alwaysShowWireGuardConfig
+                 acceptIPv6ConnectionConfig = UserDefaults.standard.acceptIPv6ConnectionConfig
+             }
++            .onChange(of: draftUseDirectConnection) { enabled in
++                if enabled {
++                    refreshDirectStatus()
++                }
++            }
+             .alert("Cấu hình không hợp lệ", isPresented: $showValidationErrorAlert) {
+                 SwiftUI.Button("OK", role: .cancel) {}
+             } message: {
+@@ -268,7 +305,9 @@ struct ConnectionConfigView: View {
      private func validateInputs() -> String? {
          let acceptIPv6 = UserDefaults.standard.acceptIPv6ConnectionConfig
  
@@ -151,7 +178,7 @@ index 83b0d429..fce7e053 100644
              let overridePeer = draftOverrideTunnelPeerIp.trimmingCharacters(in: .whitespacesAndNewlines)
              if !overridePeer.isEmpty && isIPv6Address(overridePeer) {
                  guard acceptIPv6 else {
-@@ -327,6 +353,7 @@ struct ConnectionConfigView: View {
+@@ -327,6 +366,7 @@ struct ConnectionConfigView: View {
              return
          }
          config.useLocalVPN = draftUseLocalVPN
@@ -159,3 +186,131 @@ index 83b0d429..fce7e053 100644
          config.overrideTunnelPeerIp = draftOverrideTunnelPeerIp
          config.remoteServerIp = draftRemoteServerIp
          config.wireguardServerHost = draftWireGuardServerHost.trimmingCharacters(in: .whitespaces)
+@@ -343,8 +383,127 @@ struct ConnectionConfigView: View {
+         }
+         await bindConnectionConfig()
++        refreshDirectStatus()
+         showConfirmDialog = true
+     }
+     
++    // Direct status is probed locally so the rows stay truthful in draft
++    // state too: N/A means no hotspot/Wi-Fi interface answered, which
++    // happens when Personal Hotspot auto-disconnects with no client.
++    private func refreshDirectStatus() {
++        directStatusChecked = false
++        directStatusGeneration += 1
++        let generation = directStatusGeneration
++        DispatchQueue.global(qos: .userInitiated).async {
++            let candidates = Self.directCandidates()
++            var foundIp: String?
++            var reachable = false
++            for ip in candidates {
++                if Self.probeDirect(ip: ip) {
++                    foundIp = ip
++                    reachable = true
++                    break
++                }
++            }
++            if foundIp == nil {
++                foundIp = candidates.first
++            }
++            DispatchQueue.main.async {
++                guard generation == directStatusGeneration else { return }
++                directStatusIp = foundIp
++                directStatusReachable = reachable
++                directStatusChecked = true
++            }
++        }
++    }
++
++    private static func directCandidates() -> [String] {
++        var ifaddr: UnsafeMutablePointer<ifaddrs>?
++        guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return [] }
++        defer { freeifaddrs(ifaddr) }
++        var bridges: [(String, String)] = []
++        var wifi: [String] = []
++        var ptr: UnsafeMutablePointer<ifaddrs>? = first
++        while let cur = ptr {
++            defer { ptr = cur.pointee.ifa_next }
++            let flags = Int32(cur.pointee.ifa_flags)
++            guard flags & IFF_UP != 0, flags & IFF_LOOPBACK == 0, flags & IFF_POINTOPOINT == 0,
++                  let addr = cur.pointee.ifa_addr, addr.pointee.sa_family == sa_family_t(AF_INET) else { continue }
++            let name = String(cString: cur.pointee.ifa_name)
++            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
++            guard getnameinfo(addr, socklen_t(addr.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
++            let ip = String(cString: host)
++            guard ip != "0.0.0.0", !ip.hasPrefix("169.254.") else { continue }
++            if name.hasPrefix("bridge") {
++                bridges.append((name, ip))
++            } else if name == "en0" {
++                wifi.append(ip)
++            }
++        }
++        let sortedBridges = bridges.sorted {
++            let lhs = $0.0 == "bridge100" ? 0 : 1
++            let rhs = $1.0 == "bridge100" ? 0 : 1
++            return lhs != rhs ? lhs < rhs : $0.0 < $1.0
++        }.map { $0.1 }
++        return sortedBridges + wifi
++    }
++
++    private static func probeDirect(ip: String) -> Bool {
++        var v4 = in_addr()
++        guard inet_pton(AF_INET, ip, &v4) == 1 else { return false }
++        let v4Bytes = withUnsafeBytes(of: v4.s_addr) { Array($0) }
++        guard v4Bytes.count == 4 else { return false }
++        func mappedAddress(port: UInt16) -> sockaddr_in6 {
++            var addr = sockaddr_in6()
++            addr.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
++            addr.sin6_family = sa_family_t(AF_INET6)
++            addr.sin6_port = port.bigEndian
++            var bytes = [UInt8](repeating: 0, count: 16)
++            bytes[10] = 0xff
++            bytes[11] = 0xff
++            bytes[12] = v4Bytes[0]
++            bytes[13] = v4Bytes[1]
++            bytes[14] = v4Bytes[2]
++            bytes[15] = v4Bytes[3]
++            withUnsafeMutableBytes(of: &addr.sin6_addr) { raw in
++                raw.copyBytes(from: bytes)
++            }
++            return addr
++        }
++        let fd = socket(AF_INET6, SOCK_STREAM, 0)
++        guard fd >= 0 else { return false }
++        defer { close(fd) }
++        var yes: Int32 = 1
++        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
++        var v6Only: Int32 = 0
++        guard setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &v6Only, socklen_t(MemoryLayout<Int32>.size)) == 0 else { return false }
++        var loIndex = if_nametoindex("lo0")
++        guard loIndex != 0,
++              setsockopt(fd, IPPROTO_IPV6, IPV6_BOUND_IF, &loIndex, socklen_t(MemoryLayout<UInt32>.size)) == 0 else { return false }
++        var source = mappedAddress(port: 0)
++        let bindResult = withUnsafePointer(to: &source) {
++            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
++                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size))
++            }
++        }
++        guard bindResult == 0 else { return false }
++        let flags = fcntl(fd, F_GETFL, 0)
++        _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK)
++        var dest = mappedAddress(port: 62078)
++        let connectResult = withUnsafePointer(to: &dest) {
++            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
++                connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size))
++            }
++        }
++        if connectResult == 0 { return true }
++        guard errno == EINPROGRESS else { return false }
++        var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
++        let ready = poll(&pfd, 1, 1200)
++        var socketError: Int32 = 0
++        var errorLen = socklen_t(MemoryLayout<Int32>.size)
++        getsockopt(fd, SOL_SOCKET, SO_ERROR, &socketError, &errorLen)
++        return ready > 0 && socketError == 0
++    }
++
+     private func dismiss() {
+         presentationMode.wrappedValue.dismiss()
+     }
