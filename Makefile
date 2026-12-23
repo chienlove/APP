@@ -1,4 +1,4 @@
-# SideStore vi4.7-direct4 test 2026-12-23 (vi4.6 + direct lockdownd no VPN via hotspot/Wi-Fi, default off)
+# SideStore vi4.7-direct4 test r2 2026-12-23 (vi4.6 + direct lockdownd no VPN via hotspot/Wi-Fi, default off)
 all:
 	set -euo pipefail; \
 	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
