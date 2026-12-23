@@ -152,7 +152,7 @@ index 83b0d429..fce7e053 100644
 +                if draftUseDirectConnection {
 +                    refreshDirectStatus()
 +                }
-                draftOverrideTunnelPeerIp = config.overrideTunnelPeerIp
+                 draftOverrideTunnelPeerIp = config.overrideTunnelPeerIp
                  draftRemoteServerIp = config.remoteServerIp
                  let portOverride = UserDefaults.standard.remotePairingPortOverride
 @@ -197,6 +229,11 @@ struct ConnectionConfigView: View {
