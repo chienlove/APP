@@ -165,7 +165,7 @@ index 4c05971..56c9613 100644
              try await self.gateway.stop()
          }
 diff --git a/Sources/Services/DeviceConnectionManager.swift b/Sources/Services/DeviceConnectionManager.swift
-index 01b6e27..375aa11 100644
+index 01b6e27..4e4b009 100644
 --- a/Sources/Services/DeviceConnectionManager.swift
 +++ b/Sources/Services/DeviceConnectionManager.swift
 @@ -33,6 +33,13 @@ actor DeviceConnectionManager {
@@ -210,7 +210,6 @@ index 01b6e27..375aa11 100644
 +                let probeTimeout = min(max(deviceProbeTimeout, 800), 1500)
 +                for option in candidates {
 +                    let recentlyProbed = option.ip == directSourceIp && isDirectReachable
-+                        && DirectLockdownProxy.shared.isRunning
 +                        && Date().timeIntervalSince(lastDirectProbeAt) < 5
 +                    if recentlyProbed || DirectLockdownProxy.probe(sourceIp: option.ip, timeoutMs: probeTimeout) {
 +                        candidate = option
@@ -222,13 +221,14 @@ index 01b6e27..375aa11 100644
 +                if candidate == nil {
 +                    candidate = candidates.first
 +                }
-+                if reachable, let candidate {
-+                    proxyPort = DirectLockdownProxy.shared.start(sourceIp: candidate.ip)
-+                    reachable = proxyPort != 0
-+                }
-+                if !reachable {
-+                    DirectLockdownProxy.shared.stop()
-+                }
++                // The idevice Rust provider dials IP:servicePort itself and
++                // ignores any proxy port in the endpoint sockaddr, so a
++                // loopback proxy can never receive lockdownd traffic. The
++                // endpoint is the IPv4-mapped interface address scoped to
++                // lo0 instead (see NetworkObserverService); the ldprobe
++                // probe above only selects a reachable interface.
++                DirectLockdownProxy.shared.stop()
++                proxyPort = 0
 +                let unchanged = lastConnectionMode == connectionMode
 +                    && directSourceIp == candidate?.ip
 +                    && directInterfaceName == candidate?.name
@@ -238,10 +238,10 @@ index 01b6e27..375aa11 100644
 +                directInterfaceName = candidate?.name
 +                isDirectReachable = reachable
 +                directProxyPort = proxyPort
-+                if unchanged {
-+                    debugLog("[minimuxer] [iface] no direct state changes detected, skipping refresh")
-+                    return false
-+                }
++                // Always report changed in direct mode so the endpoint is
++                // re-applied even if an earlier refresh cleared it; setting
++                // the same endpoint again is a no-op in the gateway.
++                _ = unchanged
 +                // reuse tunnel fields so the settings UI can display direct state
 +                connectionConfigCache?.setTunnelIfaceIp(candidate?.ip)
 +                connectionConfigCache?.setTunnelIfaceSubnetMask(candidate?.mask)
@@ -694,20 +694,26 @@ index 0000000..3c26a9b
 +    }
 +}
 diff --git a/Sources/Services/HeartbeatService.swift b/Sources/Services/HeartbeatService.swift
-index 690665a..1d59962 100644
+index 690665a..d1c2de0 100644
 --- a/Sources/Services/HeartbeatService.swift
 +++ b/Sources/Services/HeartbeatService.swift
-@@ -115,7 +115,7 @@ final internal class HeartbeatService {
+@@ -114,9 +114,11 @@ final internal class HeartbeatService {
+                 continue
              }
              
-             // verify tunnel/device reachability first
+-            // verify tunnel/device reachability first
 -            let targetPort = self.gateway.servicePort
+-            if !NetworkUtils.testTCP(ip: tunnelPeerIp, port: targetPort) {
++            // verify tunnel/device reachability first; direct mode uses an
++            // IPv4-mapped endpoint that a plain testTCP socket cannot
++            // validate the same way, so let performHeartbeat decide there
 +            let targetPort = await self.endpoint.port() ?? self.gateway.servicePort
-             if !NetworkUtils.testTCP(ip: tunnelPeerIp, port: targetPort) {
++            if !tunnelPeerIp.hasPrefix("::ffff:") && !NetworkUtils.testTCP(ip: tunnelPeerIp, port: targetPort) {
                  logIfNeeded("device IP not reachable, waiting...", isVerbose: true)
                  lastBeatSuccessful = false
+                 try? await Task.sleep(nanoseconds: sleepNs)
 diff --git a/Sources/Services/NetworkObserverService.swift b/Sources/Services/NetworkObserverService.swift
-index f84590e..dade3d4 100644
+index f84590e..293a47c 100644
 --- a/Sources/Services/NetworkObserverService.swift
 +++ b/Sources/Services/NetworkObserverService.swift
 @@ -25,6 +25,8 @@ final internal class NetworkObserverService: NetworkObserverAPI, @unchecked Send
@@ -741,17 +747,23 @@ index f84590e..dade3d4 100644
          let manager = self.connectionManager
          verboseLog("[minimuxer] [net] refreshing interfaces list and peers")
          let ifacesChanged = await manager.refresh()
-@@ -141,6 +158,19 @@ final internal class NetworkObserverService: NetworkObserverAPI, @unchecked Send
+@@ -141,6 +158,25 @@ final internal class NetworkObserverService: NetworkObserverAPI, @unchecked Send
                      self.proxyServer.notifyDeviceDetached()
                  }
              
 +            case .directLocal:
 +                let isReachable = await manager.isDirectReachable
-+                let proxyPort = await manager.directProxyPort
-+                if isReachable && proxyPort != 0 {
-+                    verboseLog("[minimuxer] [net] direct endpoint via proxy 127.0.0.1:\(proxyPort)")
-+                    await self.endpoint.update("127.0.0.1", port: proxyPort)
-+                    self.proxyServer.notifyDeviceAttached(tunnelPeerIp: "127.0.0.1")
++                let sourceIp = await manager.directSourceIp
++                if isReachable, let sourceIp {
++                    // IPv4-mapped destination scoped to lo0: the idevice
++                    // provider dials this address at 62078 and at dynamic
++                    // service ports. Plain IPv4 to the interface address
++                    // is sandbox-blocked (errno 1); the mapped form is
++                    // the ldprobe path that reached lockdownd on device.
++                    let mappedIp = "::ffff:\(sourceIp)%lo0"
++                    verboseLog("[minimuxer] [net] direct endpoint via mapped \(mappedIp)")
++                    await self.endpoint.update(mappedIp)
++                    self.proxyServer.notifyDeviceAttached(tunnelPeerIp: mappedIp)
 +                } else {
 +                    verboseLog("[minimuxer] [net] direct endpoint unreachable (no hotspot/Wi-Fi interface)")
 +                    await self.endpoint.clear()
