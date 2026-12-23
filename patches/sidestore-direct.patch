@@ -136,15 +136,16 @@ index 83b0d429..fce7e053 100644
                      Section(header: Text("Tự động phát hiện từ mạng")) {
                          Group {
                              networkConfigRow(label: "Tunnel IP", text: Binding<String?>(get: { config.formattedTunnelIface }, set: { _ in }), editable: false)
-@@ -175,6 +202,7 @@ struct ConnectionConfigView: View {
+@@ -175,6 +202,8 @@ struct ConnectionConfigView: View {
                      }
                  }
              }
 +            .padding(.top, 16)
++            .background(Color(.systemGroupedBackground))
              .navigationTitle("Cấu hình kết nối")
              .toolbar {
                  ToolbarItem(placement: .topBarTrailing) {
-@@ -188,6 +216,10 @@ struct ConnectionConfigView: View {
+@@ -188,6 +217,10 @@ struct ConnectionConfigView: View {
              .disabled(showConfirmDialog)
              .onAppear {
                  draftUseLocalVPN = config.useLocalVPN
@@ -155,7 +156,7 @@ index 83b0d429..fce7e053 100644
                  draftOverrideTunnelPeerIp = config.overrideTunnelPeerIp
                  draftRemoteServerIp = config.remoteServerIp
                  let portOverride = UserDefaults.standard.remotePairingPortOverride
-@@ -197,6 +229,11 @@ struct ConnectionConfigView: View {
+@@ -197,6 +230,11 @@ struct ConnectionConfigView: View {
                  alwaysShowWireGuardConfig = UserDefaults.standard.alwaysShowWireGuardConfig
                  acceptIPv6ConnectionConfig = UserDefaults.standard.acceptIPv6ConnectionConfig
              }
@@ -167,7 +168,7 @@ index 83b0d429..fce7e053 100644
              .alert("Cấu hình không hợp lệ", isPresented: $showValidationErrorAlert) {
                  SwiftUI.Button("OK", role: .cancel) {}
              } message: {
-@@ -268,7 +305,9 @@ struct ConnectionConfigView: View {
+@@ -268,7 +306,9 @@ struct ConnectionConfigView: View {
      private func validateInputs() -> String? {
          let acceptIPv6 = UserDefaults.standard.acceptIPv6ConnectionConfig
  
@@ -178,7 +179,7 @@ index 83b0d429..fce7e053 100644
              let overridePeer = draftOverrideTunnelPeerIp.trimmingCharacters(in: .whitespacesAndNewlines)
              if !overridePeer.isEmpty && isIPv6Address(overridePeer) {
                  guard acceptIPv6 else {
-@@ -327,6 +366,7 @@ struct ConnectionConfigView: View {
+@@ -327,6 +367,7 @@ struct ConnectionConfigView: View {
              return
          }
          config.useLocalVPN = draftUseLocalVPN
@@ -186,7 +187,7 @@ index 83b0d429..fce7e053 100644
          config.overrideTunnelPeerIp = draftOverrideTunnelPeerIp
          config.remoteServerIp = draftRemoteServerIp
          config.wireguardServerHost = draftWireGuardServerHost.trimmingCharacters(in: .whitespaces)
-@@ -343,8 +383,127 @@ struct ConnectionConfigView: View {
+@@ -343,8 +384,127 @@ struct ConnectionConfigView: View {
          }
          await bindConnectionConfig()
 +        refreshDirectStatus()
