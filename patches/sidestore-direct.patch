@@ -1,0 +1,161 @@
+diff --git a/AltStore/Core/Extensions/UserDefaults+AltStore.swift b/AltStore/Core/Extensions/UserDefaults+AltStore.swift
+index 421b345a..fae61008 100644
+--- a/AltStore/Core/Extensions/UserDefaults+AltStore.swift
++++ b/AltStore/Core/Extensions/UserDefaults+AltStore.swift
+@@ -495,6 +495,11 @@ public extension UserDefaults
+         get { self.bool(forKey: #function) }
+         set { self.set(newValue, forKey: #function) }
+     }
++
++    @objc var useDirectConnection: Bool {
++        get { self.bool(forKey: #function) }
++        set { self.set(newValue, forKey: #function) }
++    }
+     
+     @objc(activeAppsLimit) private var _activeAppsLimit: NSNumber? {
+         get { self.object(forKey: "activeAppsLimit") as? NSNumber }
+@@ -554,6 +559,7 @@ public extension UserDefaults
+             #keyPath(UserDefaults.disableAnisetteRotation): false,
+             #keyPath(UserDefaults.useOnDeviceAnisette): false,
+             #keyPath(UserDefaults.useLocalVPN): true,
++            #keyPath(UserDefaults.useDirectConnection): false,
+             #keyPath(UserDefaults.acceptIPv6ConnectionConfig): false,
+             #keyPath(UserDefaults.isAutoRetryRemotePairingPortEnabled): true,
+             #keyPath(UserDefaults.enableEMPforWireguard): false,
+diff --git a/SideStore/Core/DeviceApi/MinimuxerWrapper.swift b/SideStore/Core/DeviceApi/MinimuxerWrapper.swift
+index 9dfb2c5d..ef40133d 100644
+--- a/SideStore/Core/DeviceApi/MinimuxerWrapper.swift
++++ b/SideStore/Core/DeviceApi/MinimuxerWrapper.swift
+@@ -172,7 +172,7 @@ func bindConnectionConfig() async {
+         setRemoteReachable: { value in Task { @MainActor in config.remoteReachable = value } },
+         getOverrideTunnelPeerIp: { config.overrideTunnelPeerIp },
+         setOverrideTunnelPeerReachable: { value in Task { @MainActor in config.overrideTunnelPeerReachable = value } },
+-        getConnectionMode: { config.useLocalVPN ? .localVPN : .remoteServer },
++        getConnectionMode: { config.useDirectConnection ? .directLocal : (config.useLocalVPN ? .localVPN : .remoteServer) },
+         resolveServicePort: { failed in
+             guard UserDefaults.standard.isAutoRetryRemotePairingPortEnabled else {
+                 return failed
+@@ -210,7 +210,7 @@ public func ensureMinimuxerReady() async throws {
+             reason: "WireGuard VPN is not supported with Cellular Refresh because iOS pauses the WireGuard tunnel when cellular data is toggled off."
+         )
+     }
+-    if !CellularRefreshManager.shared.isEnabled {
++    if !CellularRefreshManager.shared.isEnabled || ConnectionConfig.shared.useDirectConnection {
+         try await withRemotePairingRetry {
+             if case .failure(let error) = await isMinimuxerReady() {
+                 throw error.asOperationError
+diff --git a/SideStore/Core/Shortcuts/CellularRefreshManager.swift b/SideStore/Core/Shortcuts/CellularRefreshManager.swift
+index bbea37e2..78858d30 100644
+--- a/SideStore/Core/Shortcuts/CellularRefreshManager.swift
++++ b/SideStore/Core/Shortcuts/CellularRefreshManager.swift
+@@ -174,6 +174,8 @@ public final class CellularRefreshManager: @unchecked Sendable {
+     // public apis
+     @discardableResult
+     public func turnOffDataIfNeeded(addOnDelay: TimeInterval = 0) async -> Bool {
++        // Direct connection needs cellular data on for the hotspot bridge.
++        guard !ConnectionConfig.shared.useDirectConnection else { return false }
+         guard isSupported && isEnabled else { return false }
+         guard !didTurnOffData else { return false }
+ 
+diff --git a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfig.swift b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfig.swift
+index 22f8d095..53adcd58 100644
+--- a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfig.swift
++++ b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfig.swift
+@@ -38,6 +38,10 @@ final class ConnectionConfig: ObservableObject {
+         didSet { Self.useLocalVPNStorage = useLocalVPN }
+     }
+ 
++    @Published var useDirectConnection: Bool = useDirectConnectionStorage {
++        didSet { Self.useDirectConnectionStorage = useDirectConnection }
++    }
++
+     @Published var wireguardServerHost: String = wireguardServerHostStorage {
+         didSet { Self.wireguardServerHostStorage = wireguardServerHost }
+     }
+@@ -61,6 +65,11 @@ final class ConnectionConfig: ObservableObject {
+         set { UserDefaults.standard.useLocalVPN = newValue }
+     }
+ 
++    private static var useDirectConnectionStorage: Bool {
++        get { UserDefaults.standard.useDirectConnection }
++        set { UserDefaults.standard.useDirectConnection = newValue }
++    }
++
+     private static var wireguardServerHostStorage: String {
+         get { UserDefaults.standard.wireGuardServerHost ?? defaultWireGuardServerHost }
+         set { UserDefaults.standard.wireGuardServerHost = newValue }
+diff --git a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
+index 83b0d429..fce7e053 100644
+--- a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
++++ b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
+@@ -58,6 +58,7 @@ struct ConnectionConfigView: View {
+     @Environment(\.presentationMode) var presentationMode
+     @ObservedObject private var config = ConnectionConfig.shared
+     @State private var draftUseLocalVPN: Bool = ConnectionConfig.shared.useLocalVPN
++    @State private var draftUseDirectConnection: Bool = ConnectionConfig.shared.useDirectConnection
+     @State private var draftOverrideTunnelPeerIp: String = ConnectionConfig.shared.overrideTunnelPeerIp
+     @State private var draftRemoteServerIp: String = ConnectionConfig.shared.remoteServerIp
+     @State private var draftRemotePairingPortOverride: String = ""
+@@ -72,11 +73,33 @@ struct ConnectionConfigView: View {
+     var body: some View {
+         ZStack {
+             List {
++                if !draftUseDirectConnection {
++                    Section {
++                        Toggle("Dùng VPN cục bộ", isOn: $draftUseLocalVPN)
++                    }
++                }
++
+                 Section {
+-                    Toggle("Dùng VPN cục bộ", isOn: $draftUseLocalVPN)
++                    Toggle("Kết nối trực tiếp không VPN", isOn: $draftUseDirectConnection)
++                } footer: {
++                    Text("Gia hạn qua Điểm truy cập cá nhân trên dữ liệu di động hoặc Wi-Fi, không cần LocalDevVPN. Tắt công tắc này để quay về VPN như cũ.")
+                 }
+ 
+-                if draftUseLocalVPN {
++                if draftUseDirectConnection {
++                    Section {
++                        networkConfigRow(label: "IP trực tiếp", text: Binding<String?>(get: { config.formattedTunnelPeer }, set: { _ in }), editable: false)
++                        networkConfigRow(
++                            label: "Truy cập được",
++                            text: Binding<String?>(get: { config.tunnelPeerIp == nil ? "N/A" : config.tunnelPeerActive.rawValue }, set: { _ in }),
++                            editable: false,
++                            textColor: config.tunnelPeerIp == nil ? .gray : (config.tunnelPeerActive == .yes ? .green : .red)
++                        )
++                    } header: {
++                        Text("Kết nối trực tiếp")
++                    } footer: {
++                        Text("Bật Điểm truy cập cá nhân (sim phải hỗ trợ) hoặc Wi-Fi, tắt LocalDevVPN, rồi bấm Xác nhận. Dữ liệu di động không bật điểm truy cập sẽ không kết nối được.")
++                    }
++                } else if draftUseLocalVPN {
+                     Section(header: Text("Tự động phát hiện từ mạng")) {
+                         Group {
+                             networkConfigRow(label: "Tunnel IP", text: Binding<String?>(get: { config.formattedTunnelIface }, set: { _ in }), editable: false)
+@@ -188,6 +211,7 @@ struct ConnectionConfigView: View {
+             .disabled(showConfirmDialog)
+             .onAppear {
+                 draftUseLocalVPN = config.useLocalVPN
++                draftUseDirectConnection = config.useDirectConnection
+                 draftOverrideTunnelPeerIp = config.overrideTunnelPeerIp
+                 draftRemoteServerIp = config.remoteServerIp
+                 let portOverride = UserDefaults.standard.remotePairingPortOverride
+@@ -268,7 +292,9 @@ struct ConnectionConfigView: View {
+     private func validateInputs() -> String? {
+         let acceptIPv6 = UserDefaults.standard.acceptIPv6ConnectionConfig
+ 
+-        if draftUseLocalVPN {
++        if draftUseDirectConnection {
++            // no manual IP needed; interface is auto-detected
++        } else if draftUseLocalVPN {
+             let overridePeer = draftOverrideTunnelPeerIp.trimmingCharacters(in: .whitespacesAndNewlines)
+             if !overridePeer.isEmpty && isIPv6Address(overridePeer) {
+                 guard acceptIPv6 else {
+@@ -327,6 +353,7 @@ struct ConnectionConfigView: View {
+             return
+         }
+         config.useLocalVPN = draftUseLocalVPN
++        config.useDirectConnection = draftUseDirectConnection
+         config.overrideTunnelPeerIp = draftOverrideTunnelPeerIp
+         config.remoteServerIp = draftRemoteServerIp
+         config.wireguardServerHost = draftWireGuardServerHost.trimmingCharacters(in: .whitespaces)

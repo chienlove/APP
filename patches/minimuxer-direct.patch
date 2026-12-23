@@ -1,0 +1,763 @@
+diff --git a/DeviceGateway/BaseDeviceGateway.swift b/DeviceGateway/BaseDeviceGateway.swift
+index 2501584..7cd9355 100644
+--- a/DeviceGateway/BaseDeviceGateway.swift
++++ b/DeviceGateway/BaseDeviceGateway.swift
+@@ -33,6 +33,7 @@ open class BaseDeviceGateway: @unchecked Sendable {
+     }
+ 
+     public package(set) var deviceEndpointIp: String? = nil
++    public package(set) var deviceEndpointPort: UInt16? = nil
+     public package(set) var isInitialized: Bool = false
+     private var protocolPorts: [PairingProtocol: UInt16] = [:]
+ 
+@@ -79,6 +80,13 @@ open class BaseDeviceGateway: @unchecked Sendable {
+         invalidateConnection()
+     }
+ 
++    public func setDeviceEndpointPort(_ port: UInt16?) {
++        guard deviceEndpointPort != port else { return }
++        debugLog("[\(logTag)] setDeviceEndpointPort(\(port.map(String.init) ?? "nil")) called")
++        deviceEndpointPort = port
++        invalidateConnection()
++    }
++
+     open func setLogging(_ enabled: Bool) {
+         DeviceGatewayLogging.setLogging(enabled)
+         debugLog("[\(logTag)] setLogging(\(enabled)) called")
+diff --git a/DeviceGateway/DeviceGatewayAPI.swift b/DeviceGateway/DeviceGatewayAPI.swift
+index 0a581fb..6fdd55b 100644
+--- a/DeviceGateway/DeviceGatewayAPI.swift
++++ b/DeviceGateway/DeviceGatewayAPI.swift
+@@ -35,6 +35,7 @@ public protocol DeviceGatewayAPI: AnyObject, Sendable {
+     func start(pairingFileContent: String, preferred: PairingProtocol?) async throws
+     func stop() async throws
+     func setDeviceEndpointIp(_ ip: String?)
++    func setDeviceEndpointPort(_ port: UInt16?)
+     func setLogging(_ enabled: Bool)
+ 
+     func fetchUDID() async throws -> String
+diff --git a/DeviceGateway/idevice/IdeviceGateway.swift b/DeviceGateway/idevice/IdeviceGateway.swift
+index 482018e..211bf91 100644
+--- a/DeviceGateway/idevice/IdeviceGateway.swift
++++ b/DeviceGateway/idevice/IdeviceGateway.swift
+@@ -583,7 +583,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         }
+ 
+         var provider: OpaquePointer? = nil
+-        let provErr = try withSockaddr(ip: deviceEndpointIp, port: MinimuxerConstants.lockdowndPort) { sockaddrPtr, _ in
++        let provErr = try withSockaddr(ip: deviceEndpointIp, port: deviceEndpointPort ?? MinimuxerConstants.lockdowndPort) { sockaddrPtr, _ in
+             sockaddrPtr.withMemoryRebound(to: idevice_sockaddr.self, capacity: 1) { reboundPtr in
+                 return idevice_tcp_provider_new(reboundPtr, tempPairingFile, MinimuxerConstants.appName, &provider)
+             }
+@@ -1579,9 +1579,9 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             throw IdeviceGatewayError(.connectionFailed, reason: "Temporary pairing file was nil")
+         }
+ 
+-        verboseLog("[IdeviceGateway] creating TCP provider to \(deviceEndpointIp):\(MinimuxerConstants.lockdowndPort)...")
++        verboseLog("[IdeviceGateway] creating TCP provider to \(deviceEndpointIp):\(deviceEndpointPort ?? MinimuxerConstants.lockdowndPort)...")
+         var provider: OpaquePointer? = nil
+-        let provErr = try withSockaddr(ip: deviceEndpointIp, port: MinimuxerConstants.lockdowndPort) { sockaddrPtr, _ in
++        let provErr = try withSockaddr(ip: deviceEndpointIp, port: deviceEndpointPort ?? MinimuxerConstants.lockdowndPort) { sockaddrPtr, _ in
+             sockaddrPtr.withMemoryRebound(to: idevice_sockaddr.self, capacity: 1) { reboundPtr in
+                 return idevice_tcp_provider_new(reboundPtr, tempPairingFile, MinimuxerConstants.appName, &provider)
+             }
+diff --git a/Sources/MinimuxerApi.swift b/Sources/MinimuxerApi.swift
+index 419b667..a45d481 100644
+--- a/Sources/MinimuxerApi.swift
++++ b/Sources/MinimuxerApi.swift
+@@ -27,6 +27,7 @@ public enum ProfileDumpMode: Sendable {
+ public enum DeviceConnectionMode: String, Codable, Sendable {
+     case localVPN      // On-device loopback VPN
+     case remoteServer  // Remote server endpoint ex: externalServer on VPN, on LAN, on router, etc
++    case directLocal   // Direct lockdownd via hotspot/Wi-Fi interface, no loopback VPN (ldprobe)
+     // invalid state
+     case notConfigured
+ }
+diff --git a/Sources/MinimuxerImpl.swift b/Sources/MinimuxerImpl.swift
+index 4c05971..56c9613 100644
+--- a/Sources/MinimuxerImpl.swift
++++ b/Sources/MinimuxerImpl.swift
+@@ -114,8 +114,13 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+             return .failure(.notStarted("Minimuxer has not been started"))
+         }
+ 
+-        // check connection status first
+-        if withNetworkCheck && !(
++        // check connection mode
++        let connectionMode = await getConnectionMode()
++        let net = self.network
++
++        // check connection status first; direct mode runs on hotspot/Wi-Fi
++        // interfaces and is validated by its own probe below
++        if withNetworkCheck && connectionMode != .directLocal && !(
+             self.network.isWifiSatisfied   /* ||
+             self.network.isWiredSatisfied     ||
+             self.network.isUsbSatisfied       ||
+@@ -125,9 +130,9 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+             return .failure(.noConnection("No wifi interface satisfied"))
+         }
+ 
+-        // check connection mode
+-        let connectionMode = await getConnectionMode()
+-        let net = self.network
++        if connectionMode == .directLocal {
++            await self.network.refreshEndpoint()
++        }
+ 
+         switch connectionMode {
+             case .notConfigured:
+@@ -150,6 +155,14 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+ 
+             case .remoteServer:
+                 break
++
++            case .directLocal:
++                if self.gateway.pairingFileType == .rppairing {
++                    return .failure(.noConnection("Kết nối trực tiếp không VPN chỉ dùng với file ghép nối Lockdown. Hãy tắt công tắc Kết nối trực tiếp không VPN để quay về VPN."))
++                }
++                if self.gateway.requiresUsbmuxd {
++                    return .failure(.noConnection("Kết nối trực tiếp không VPN cần backend idevice. Hãy đổi backend hoặc tắt công tắc Kết nối trực tiếp không VPN để quay về VPN."))
++                }
+         }
+ 
+         // check if pairing file is loaded
+@@ -171,12 +184,15 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+                 case .remoteServer:
+                     debugLog("[minimuxer] minimuxer not ready: remote endpoint IP is not configured or reachable")
+                     return .failure(.noDevice("Remote endpoint IP is not configured or reachable. Cause: \(error.localizedDescription)"))
++                case .directLocal:
++                    debugLog("[minimuxer] minimuxer not ready: no hotspot/Wi-Fi interface for direct mode")
++                    return .failure(.noDevice("Chưa thấy Điểm truy cập cá nhân hoặc Wi-Fi. Hãy bật Điểm truy cập cá nhân trên dữ liệu di động (sim phải hỗ trợ) hoặc bật Wi-Fi, tắt LocalDevVPN rồi thử lại. Nếu không được, tắt công tắc Kết nối trực tiếp không VPN để quay về VPN."))
+                 case .notConfigured:
+                     return .failure(connectionNotConfiguredError())
+             }
+         }
+         
+-        let peerReachable = testDeviceConnection(ifaddr: deviceIp)
++        let peerReachable = connectionMode == .directLocal ? true : testDeviceConnection(ifaddr: deviceIp)
+         if !peerReachable {
+             switch connectionMode {
+                 case .localVPN:
+@@ -185,6 +201,8 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+                 case .remoteServer:
+                     debugLog("[minimuxer] minimuxer not ready: failed to connect to remote endpoint IP \(deviceIp)")
+                     return .failure(.notReachable("Remote endpoint \(deviceIp) is configured, but TCP port poll failed — target device is unreachable"))
++                case .directLocal:
++                    return .failure(.notReachable("Không kết nối trực tiếp được tới thiết bị. Hãy kiểm tra Điểm truy cập cá nhân hoặc Wi-Fi, hoặc tắt công tắc Kết nối trực tiếp không VPN để quay về VPN."))
+                 case .notConfigured:
+                     return .failure(connectionNotConfiguredError())
+             }
+@@ -255,7 +273,7 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+     }
+     
+     private func connectionNotConfiguredError() -> MinimuxerError{
+-        let modes: [DeviceConnectionMode] = [.localVPN, .remoteServer]
++        let modes: [DeviceConnectionMode] = [.localVPN, .remoteServer, .directLocal]
+         debugLog("[minimuxer] minimuxer not ready: connection mode not configured. Supported modes: \(modes)")
+         return MinimuxerError.connectionModeNotConfigured("Connection mode not configured. Supported modes: \(modes)")
+     }
+@@ -328,6 +346,7 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+         if self.gateway.requiresUsbmuxd {
+             await self.proxyServer.stop()
+         }
++        DirectLockdownProxy.shared.stop()
+         try await runWithChecks("while stopping gateway", catchAll: MinimuxerError.close) {
+             try await self.gateway.stop()
+         }
+diff --git a/Sources/Services/DeviceConnectionManager.swift b/Sources/Services/DeviceConnectionManager.swift
+index 01b6e27..375aa11 100644
+--- a/Sources/Services/DeviceConnectionManager.swift
++++ b/Sources/Services/DeviceConnectionManager.swift
+@@ -33,6 +33,13 @@ actor DeviceConnectionManager {
+     var remoteServerIp: String?
+     var isRemoteServerIpReachable = false
+ 
++    // direct (no VPN) params
++    var directSourceIp: String?
++    var directInterfaceName: String?
++    var isDirectReachable = false
++    var directProxyPort: UInt16 = 0
++    var lastDirectProbeAt: Date = .distantPast
++
+     private let lock = NSLock()
+     private nonisolated(unsafe) var cachedDeviceProbeTimeout: Int
+ 
+@@ -94,6 +101,14 @@ actor DeviceConnectionManager {
+         let connectionMode = getPreferredConnectionMode()
+         defer { lastConnectionMode = connectionMode }
+ 
++        if connectionMode != .directLocal && DirectLockdownProxy.shared.isRunning {
++            DirectLockdownProxy.shared.stop()
++            directSourceIp = nil
++            directInterfaceName = nil
++            isDirectReachable = false
++            directProxyPort = 0
++        }
++
+         switch connectionMode {
+             case .notConfigured:
+                 debugLog("[minimuxer] [iface] connection mode not configured. skipping refresh...")
+@@ -164,6 +179,66 @@ actor DeviceConnectionManager {
+                 """)
+                 return true
+ 
++            case .directLocal:
++                interfacesCache = NetworkIfaceScanner.scan(quiet: quietScan)
++                let candidates = Self.resolveDirectCandidates(from: interfacesCache)
++                var candidate: DirectCandidate? = nil
++                var reachable = false
++                var proxyPort: UInt16 = 0
++                let probeTimeout = min(max(deviceProbeTimeout, 800), 1500)
++                for option in candidates {
++                    let recentlyProbed = option.ip == directSourceIp && isDirectReachable
++                        && DirectLockdownProxy.shared.isRunning
++                        && Date().timeIntervalSince(lastDirectProbeAt) < 5
++                    if recentlyProbed || DirectLockdownProxy.probe(sourceIp: option.ip, timeoutMs: probeTimeout) {
++                        candidate = option
++                        reachable = true
++                        lastDirectProbeAt = Date()
++                        break
++                    }
++                }
++                if candidate == nil {
++                    candidate = candidates.first
++                }
++                if reachable, let candidate {
++                    proxyPort = DirectLockdownProxy.shared.start(sourceIp: candidate.ip)
++                    reachable = proxyPort != 0
++                }
++                if !reachable {
++                    DirectLockdownProxy.shared.stop()
++                }
++                let unchanged = lastConnectionMode == connectionMode
++                    && directSourceIp == candidate?.ip
++                    && directInterfaceName == candidate?.name
++                    && isDirectReachable == reachable
++                    && directProxyPort == proxyPort
++                directSourceIp = candidate?.ip
++                directInterfaceName = candidate?.name
++                isDirectReachable = reachable
++                directProxyPort = proxyPort
++                if unchanged {
++                    debugLog("[minimuxer] [iface] no direct state changes detected, skipping refresh")
++                    return false
++                }
++                // reuse tunnel fields so the settings UI can display direct state
++                connectionConfigCache?.setTunnelIfaceIp(candidate?.ip)
++                connectionConfigCache?.setTunnelIfaceSubnetMask(candidate?.mask)
++                connectionConfigCache?.setTunnelPeerIp(candidate?.ip)
++                connectionConfigCache?.setTunnelPeerSubnetMask(candidate?.mask)
++                connectionConfigCache?.setTunnelPeerReachable(reachable)
++                connectionConfigCache?.setOverrideTunnelPeerReachable(false)
++                connectionConfigCache?.setRemoteReachable(false)
++                debugLog("""
++                [minimuxer] [iface] refresh
++                  • mode: .\(connectionMode)
++                  • direct interface: \(candidate?.name ?? "nil")
++                  • direct source IP: \(candidate?.ip ?? "nil")
++                  • direct reachable: \(reachable)
++                  • direct proxy port: \(proxyPort)
++
++                """)
++                return true
++
+             case .remoteServer:
+                 let rawServerIp = connectionConfigCache?.getRemoteServerIp()
+                 let serverIp = (rawServerIp?.isEmpty ?? true) ? nil : rawServerIp
+@@ -281,4 +356,34 @@ actor DeviceConnectionManager {
+ 
+         return candidates
+     }
++
++    struct DirectCandidate: Equatable, Sendable {
++        let name: String
++        let ip: String
++        let mask: String?
++    }
++
++    // Non-point-to-point IPv4 interfaces for the direct path, in probe
++    // order: Personal Hotspot bridges first (cellular use, bridge100 ahead
++    // of other bridges), then Wi-Fi en0.
++    static func resolveDirectCandidates(from interfaces: Set<NetInfo>) -> [DirectCandidate] {
++        let usable = interfaces.filter { info in
++            info.isUp && !info.isLoopback && !info.isPointToPoint
++        }
++        func candidates(named predicate: (String) -> Bool) -> [DirectCandidate] {
++            usable
++                .filter { predicate($0.name.lowercased()) }
++                .sorted {
++                    let lhsRank = $0.name.lowercased() == "bridge100" ? 0 : 1
++                    let rhsRank = $1.name.lowercased() == "bridge100" ? 0 : 1
++                    return lhsRank != rhsRank ? lhsRank < rhsRank : $0.name < $1.name
++                }
++                .flatMap { info in
++                    info.interfaceAddresses.v4
++                        .filter { $0.mask != "255.255.255.255" && !$0.host.hasPrefix("169.254.") && $0.host != "0.0.0.0" }
++                        .map { DirectCandidate(name: info.name, ip: $0.host, mask: $0.mask) }
++                }
++        }
++        return candidates { $0.hasPrefix("bridge") } + candidates { $0 == "en0" }
++    }
+ }
+diff --git a/Sources/Services/DeviceEndpoint.swift b/Sources/Services/DeviceEndpoint.swift
+index 7ebe47d..28436e5 100644
+--- a/Sources/Services/DeviceEndpoint.swift
++++ b/Sources/Services/DeviceEndpoint.swift
+@@ -18,6 +18,7 @@ actor DeviceEndpoint {
+     }
+ 
+     private var ipAddr: String? = nil
++    private var portValue: UInt16? = nil
+ 
+     init(deviceProvider: DeviceProvider) {
+         self.deviceProvider = deviceProvider
+@@ -28,18 +29,26 @@ actor DeviceEndpoint {
+         return ip
+     }
+ 
+-    func update(_ newIP: String) {
++    func update(_ newIP: String, port: UInt16? = nil) {
+         ipAddr = newIP
++        portValue = port
++        self.gateway.setDeviceEndpointPort(port)
+         self.gateway.setDeviceEndpointIp(newIP)
+-        verboseLog("[minimuxer] device endpoint updated -> \(newIP)")
++        verboseLog("[minimuxer] device endpoint updated -> \(newIP):\(port.map(String.init) ?? "default")")
+     }
+ 
+     func clear() {
+         ipAddr = nil
++        portValue = nil
++        self.gateway.setDeviceEndpointPort(nil)
+         self.gateway.setDeviceEndpointIp(nil)
+         verboseLog("[minimuxer] device endpoint cleared -> nil")
+     }
+ 
++    func port() -> UInt16? {
++        portValue
++    }
++
+     var isInitialized: Bool {
+         ipAddr != nil
+     }
+diff --git a/Sources/Services/DirectLockdownProxy.swift b/Sources/Services/DirectLockdownProxy.swift
+new file mode 100644
+index 0000000..3c26a9b
+--- /dev/null
++++ b/Sources/Services/DirectLockdownProxy.swift
+@@ -0,0 +1,347 @@
++//
++//  DirectLockdownProxy.swift
++//  Minimuxer
++//
++//  Loopback proxy that relays lockdownd traffic without a loopback VPN,
++//  using the ldprobe technique verified on iOS 18.7.2: a dual-stack IPv6
++//  socket bound to lo0 (IPV6_BOUND_IF), sourced from a non-point-to-point
++//  local IPv4 interface (Personal Hotspot bridge100 or Wi-Fi en0), to an
++//  IPv4-mapped destination. The sandbox only blocks plain loopback access
++//  to port 62078; this path reaches lockdownd directly.
++//  needs proper testing on a real device.
++//
++
++import Foundation
++import Darwin
++internal import MinimuxerCommon
++
++final internal class DirectLockdownProxy: @unchecked Sendable {
++    static let shared = DirectLockdownProxy()
++
++    private let lock = NSLock()
++    private var listenFd: Int32 = -1
++    private var listenPort: UInt16 = 0
++    private var sourceIp: String?
++    private var activeFds: Set<Int32> = []
++    private var generation = 0
++
++    private init() {}
++
++    var port: UInt16 {
++        lock.withLock { listenPort }
++    }
++
++    var isRunning: Bool {
++        lock.withLock { listenFd >= 0 }
++    }
++
++    // Starts the loopback listener if needed and points relays at sourceIp.
++    // Returns the listener port, or 0 on failure.
++    @discardableResult
++    func start(sourceIp: String) -> UInt16 {
++        lock.lock()
++        self.sourceIp = sourceIp
++        if listenFd >= 0 {
++            let existing = listenPort
++            lock.unlock()
++            return existing
++        }
++        lock.unlock()
++
++        let fd = socket(AF_INET, SOCK_STREAM, 0)
++        guard fd >= 0 else {
++            debugLog("[minimuxer] [direct] proxy socket failed errno=\(errno)")
++            return 0
++        }
++        var yes: Int32 = 1
++        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
++
++        var addr = sockaddr_in()
++        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
++        addr.sin_family = sa_family_t(AF_INET)
++        addr.sin_port = 0
++        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
++
++        let bindResult = withUnsafePointer(to: &addr) {
++            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
++                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
++            }
++        }
++        guard bindResult == 0, listen(fd, 16) == 0 else {
++            debugLog("[minimuxer] [direct] proxy bind/listen failed errno=\(errno)")
++            close(fd)
++            return 0
++        }
++
++        var bound = sockaddr_in()
++        var boundLen = socklen_t(MemoryLayout<sockaddr_in>.size)
++        let nameResult = withUnsafeMutablePointer(to: &bound) {
++            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
++                getsockname(fd, $0, &boundLen)
++            }
++        }
++        guard nameResult == 0 else {
++            close(fd)
++            return 0
++        }
++        let port = UInt16(bigEndian: bound.sin_port)
++
++        lock.lock()
++        if listenFd >= 0 {
++            let existing = listenPort
++            lock.unlock()
++            close(fd)
++            return existing
++        }
++        listenFd = fd
++        listenPort = port
++        lock.unlock()
++
++        let thread = Thread { [weak self] in
++            self?.acceptLoop(fd: fd)
++        }
++        thread.name = "minimuxer.direct-proxy-accept"
++        thread.start()
++        debugLog("[minimuxer] [direct] proxy listening on 127.0.0.1:\(port), source \(sourceIp)")
++        return port
++    }
++
++    func stop() {
++        lock.lock()
++        let fd = listenFd
++        listenFd = -1
++        listenPort = 0
++        sourceIp = nil
++        generation += 1
++        let actives = activeFds
++        lock.unlock()
++
++        // Only shutdown here; owning threads close their fds. Closing here
++        // would race fd reuse and could close an unrelated socket.
++        if fd >= 0 {
++            shutdown(fd, SHUT_RDWR)
++        }
++        for active in actives {
++            shutdown(active, SHUT_RDWR)
++        }
++        debugLog("[minimuxer] [direct] proxy stopped")
++    }
++
++    private func acceptLoop(fd: Int32) {
++        defer {
++            lock.lock()
++            if listenFd == fd {
++                listenFd = -1
++                listenPort = 0
++            }
++            lock.unlock()
++            close(fd)
++        }
++        while true {
++            let client = accept(fd, nil, nil)
++            if client < 0 {
++                if errno == EINTR { continue }
++                break
++            }
++            var yes: Int32 = 1
++            setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
++            lock.lock()
++            let stillListening = listenFd == fd
++            let gen = generation
++            if stillListening {
++                activeFds.insert(client)
++            }
++            lock.unlock()
++            guard stillListening else {
++                close(client)
++                break
++            }
++            let thread = Thread { [weak self] in
++                self?.handle(client: client, generation: gen)
++            }
++            thread.name = "minimuxer.direct-proxy-relay"
++            thread.stackSize = 1024 * 1024
++            thread.start()
++        }
++    }
++
++    private func handle(client: Int32, generation gen: Int) {
++        defer {
++            lock.lock()
++            activeFds.remove(client)
++            lock.unlock()
++            close(client)
++        }
++        guard let source = lock.withLock({ sourceIp }) else { return }
++        let upstream = Self.connectDirect(sourceIp: source, port: MinimuxerConstants.lockdowndPort, timeoutMs: 5000)
++        guard upstream >= 0 else {
++            debugLog("[minimuxer] [direct] upstream connect via \(source) failed")
++            return
++        }
++        lock.lock()
++        let stale = generation != gen
++        if !stale {
++            activeFds.insert(upstream)
++        }
++        lock.unlock()
++        guard !stale else {
++            close(upstream)
++            return
++        }
++        defer {
++            lock.lock()
++            activeFds.remove(upstream)
++            lock.unlock()
++            close(upstream)
++        }
++        Self.relay(client, upstream)
++    }
++
++    // Bidirectional relay: one thread per direction so a blocked send in
++    // one direction cannot stall the other.
++    private static func relay(_ a: Int32, _ b: Int32) {
++        var noDelay: Int32 = 1
++        setsockopt(a, IPPROTO_TCP, TCP_NODELAY, &noDelay, socklen_t(MemoryLayout<Int32>.size))
++        setsockopt(b, IPPROTO_TCP, TCP_NODELAY, &noDelay, socklen_t(MemoryLayout<Int32>.size))
++
++        let done = DispatchSemaphore(value: 0)
++        for (from, to) in [(a, b), (b, a)] {
++            let thread = Thread {
++                pump(from: from, to: to)
++                done.signal()
++            }
++            thread.name = "minimuxer.direct-proxy-pump"
++            thread.stackSize = 512 * 1024
++            thread.start()
++        }
++        done.wait()
++        done.wait()
++    }
++
++    private static func pump(from: Int32, to: Int32) {
++        var buffer = [UInt8](repeating: 0, count: 64 * 1024)
++        while true {
++            let count = recv(from, &buffer, buffer.count, 0)
++            if count > 0 {
++                var sent = 0
++                while sent < count {
++                    let written = send(to, Array(buffer[sent..<count]), count - sent, 0)
++                    if written <= 0 {
++                        if errno == EINTR { continue }
++                        shutdown(from, SHUT_RDWR)
++                        shutdown(to, SHUT_RDWR)
++                        return
++                    }
++                    sent += written
++                }
++            } else if count == 0 {
++                shutdown(to, SHUT_WR)
++                return
++            } else {
++                if errno == EINTR { continue }
++                shutdown(from, SHUT_RDWR)
++                shutdown(to, SHUT_RDWR)
++                return
++            }
++        }
++    }
++
++    // Probes lockdownd reachability through the direct path.
++    static func probe(sourceIp: String, timeoutMs: Int = 2500) -> Bool {
++        let fd = connectDirect(sourceIp: sourceIp, port: MinimuxerConstants.lockdowndPort, timeoutMs: timeoutMs)
++        guard fd >= 0 else { return false }
++        close(fd)
++        return true
++    }
++
++    // ldprobe connect: dual-stack socket, IPV6_BOUND_IF=lo0, source bound to
++    // the mapped interface IPv4, destination the same mapped IPv4:port.
++    // Returns a blocking-mode fd, or -1 on failure.
++    static func connectDirect(sourceIp: String, port: UInt16, timeoutMs: Int) -> Int32 {
++        var v4 = in_addr()
++        guard inet_pton(AF_INET, sourceIp, &v4) == 1 else { return -1 }
++        let v4Bytes = withUnsafeBytes(of: v4.s_addr) { Array($0) }
++        guard v4Bytes.count == 4 else { return -1 }
++
++        func mappedAddress(port: UInt16) -> sockaddr_in6 {
++            var addr = sockaddr_in6()
++            addr.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
++            addr.sin6_family = sa_family_t(AF_INET6)
++            addr.sin6_port = port.bigEndian
++            var bytes = [UInt8](repeating: 0, count: 16)
++            bytes[10] = 0xff
++            bytes[11] = 0xff
++            bytes[12] = v4Bytes[0]
++            bytes[13] = v4Bytes[1]
++            bytes[14] = v4Bytes[2]
++            bytes[15] = v4Bytes[3]
++            withUnsafeMutableBytes(of: &addr.sin6_addr) { raw in
++                raw.copyBytes(from: bytes)
++            }
++            return addr
++        }
++
++        let fd = socket(AF_INET6, SOCK_STREAM, 0)
++        guard fd >= 0 else { return -1 }
++
++        var yes: Int32 = 1
++        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, socklen_t(MemoryLayout<Int32>.size))
++
++        var v6Only: Int32 = 0
++        guard setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &v6Only, socklen_t(MemoryLayout<Int32>.size)) == 0 else {
++            debugLog("[minimuxer] [direct] IPV6_V6ONLY failed errno=\(errno)")
++            close(fd)
++            return -1
++        }
++
++        var loIndex = if_nametoindex("lo0")
++        guard loIndex != 0,
++              setsockopt(fd, IPPROTO_IPV6, IPV6_BOUND_IF, &loIndex, socklen_t(MemoryLayout<UInt32>.size)) == 0 else {
++            debugLog("[minimuxer] [direct] IPV6_BOUND_IF lo0 failed errno=\(errno)")
++            close(fd)
++            return -1
++        }
++
++        var source = mappedAddress(port: 0)
++        let bindResult = withUnsafePointer(to: &source) {
++            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
++                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size))
++            }
++        }
++        guard bindResult == 0 else {
++            debugLog("[minimuxer] [direct] bind source \(sourceIp) failed errno=\(errno)")
++            close(fd)
++            return -1
++        }
++
++        let flags = fcntl(fd, F_GETFL, 0)
++        _ = fcntl(fd, F_SETFL, flags | O_NONBLOCK)
++
++        var dest = mappedAddress(port: port)
++        let connectResult = withUnsafePointer(to: &dest) {
++            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
++                connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size))
++            }
++        }
++        if connectResult != 0 {
++            guard errno == EINPROGRESS else {
++                debugLog("[minimuxer] [direct] connect \(sourceIp):\(port) failed errno=\(errno)")
++                close(fd)
++                return -1
++            }
++            var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
++            let ready = poll(&pfd, 1, Int32(timeoutMs))
++            var socketError: Int32 = 0
++            var errorLen = socklen_t(MemoryLayout<Int32>.size)
++            getsockopt(fd, SOL_SOCKET, SO_ERROR, &socketError, &errorLen)
++            guard ready > 0, socketError == 0 else {
++                debugLog("[minimuxer] [direct] connect \(sourceIp):\(port) poll ready=\(ready) error=\(socketError)")
++                close(fd)
++                return -1
++            }
++        }
++
++        _ = fcntl(fd, F_SETFL, flags)
++        return fd
++    }
++}
+diff --git a/Sources/Services/HeartbeatService.swift b/Sources/Services/HeartbeatService.swift
+index 690665a..1d59962 100644
+--- a/Sources/Services/HeartbeatService.swift
++++ b/Sources/Services/HeartbeatService.swift
+@@ -115,7 +115,7 @@ final internal class HeartbeatService {
+             }
+             
+             // verify tunnel/device reachability first
+-            let targetPort = self.gateway.servicePort
++            let targetPort = await self.endpoint.port() ?? self.gateway.servicePort
+             if !NetworkUtils.testTCP(ip: tunnelPeerIp, port: targetPort) {
+                 logIfNeeded("device IP not reachable, waiting...", isVerbose: true)
+                 lastBeatSuccessful = false
+diff --git a/Sources/Services/NetworkObserverService.swift b/Sources/Services/NetworkObserverService.swift
+index f84590e..dade3d4 100644
+--- a/Sources/Services/NetworkObserverService.swift
++++ b/Sources/Services/NetworkObserverService.swift
+@@ -25,6 +25,8 @@ final internal class NetworkObserverService: NetworkObserverAPI, @unchecked Send
+     private let monitor = NWPathMonitor()
+     private let queue = DispatchQueue(label: "net.monitor")
+     private let state = State()
++    private let refreshLock = NSLock()
++    private var refreshChain: Task<Void, Never>? = nil
+ 
+     init(
+         connectionManager: DeviceConnectionManager,
+@@ -89,6 +91,21 @@ final internal class NetworkObserverService: NetworkObserverAPI, @unchecked Send
+     }
+     
+     func refreshEndpoint() async {
++        // Serialize refreshes: overlapping runs could otherwise clear an
++        // endpoint a concurrent run just set, with no later recovery.
++        let task: Task<Void, Never> = refreshLock.withLock {
++            let previous = refreshChain
++            let next = Task { [weak self] in
++                await previous?.value
++                await self?.performRefreshEndpoint()
++            }
++            refreshChain = next
++            return next
++        }
++        await task.value
++    }
++
++    private func performRefreshEndpoint() async {
+         let manager = self.connectionManager
+         verboseLog("[minimuxer] [net] refreshing interfaces list and peers")
+         let ifacesChanged = await manager.refresh()
+@@ -141,6 +158,19 @@ final internal class NetworkObserverService: NetworkObserverAPI, @unchecked Send
+                     self.proxyServer.notifyDeviceDetached()
+                 }
+             
++            case .directLocal:
++                let isReachable = await manager.isDirectReachable
++                let proxyPort = await manager.directProxyPort
++                if isReachable && proxyPort != 0 {
++                    verboseLog("[minimuxer] [net] direct endpoint via proxy 127.0.0.1:\(proxyPort)")
++                    await self.endpoint.update("127.0.0.1", port: proxyPort)
++                    self.proxyServer.notifyDeviceAttached(tunnelPeerIp: "127.0.0.1")
++                } else {
++                    verboseLog("[minimuxer] [net] direct endpoint unreachable (no hotspot/Wi-Fi interface)")
++                    await self.endpoint.clear()
++                    self.proxyServer.notifyDeviceDetached()
++                }
++
+             case .remoteServer:
+                 let isReachable = await manager.isRemoteServerIpReachable
+                 if let remoteIp = await manager.remoteServerIp {
