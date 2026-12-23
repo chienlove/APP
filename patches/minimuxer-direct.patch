@@ -1,3 +1,101 @@
+diff --git a/Common/NetworkUtils.swift b/Common/NetworkUtils.swift
+index 8837dc6..df67731 100644
+--- a/Common/NetworkUtils.swift
++++ b/Common/NetworkUtils.swift
+@@ -101,7 +101,7 @@ public enum NetworkUtils {
+             return isSuccess
+         }
+ 
+-        let reason = result == 0 ? "timed out (\(timeoutMs)ms)" : "poll error (result=\(result), revents=0x\(String(pfd.revents, radix: 16)))"
++        let reason = result == 0 ? "hết thời gian chờ (\(timeoutMs)ms)" : "lỗi poll (kết quả=\(result), revents=0x\(String(pfd.revents, radix: 16)))"
+         verboseLog("[minimuxer] [net] testTCP(\(ip):\(port)) -> failed: \(reason) (took \(elapsedMs)ms)")
+         return false
+     }
+diff --git a/Common/PairingFile.swift b/Common/PairingFile.swift
+index 7acf103..832b6f9 100644
+--- a/Common/PairingFile.swift
++++ b/Common/PairingFile.swift
+@@ -99,7 +99,7 @@ public struct LockdownPairingFile: PairingFile {
+ public enum PairingFileParser {
+     public static func validatePairingFile(from plist: [String: any Sendable]?, preferred: PairingProtocol? = nil) throws -> PairingProtocol {
+         guard let plist = plist else {
+-            throw PairingError.invalidPlist("The file could not be parsed as a property list (plist).")
++            throw PairingError.invalidPlist("Không phân tích được tệp thành danh sách thuộc tính (plist).")
+         }
+ 
+         if let preferred = preferred {
+@@ -117,7 +117,7 @@ public enum PairingFileParser {
+                     }
+                     return .lockdown
+                 case .unknown:
+-                    throw PairingError.invalidPlist("Unknown pairing protocol specified")
++                    throw PairingError.invalidPlist("Giao thức ghép nối được chỉ định không rõ")
+             }
+         }
+ 
+@@ -128,7 +128,7 @@ public enum PairingFileParser {
+         let hasLockdown = missingLockdown.isEmpty
+ 
+         if hasRemoteRP && hasLockdown {
+-            throw PairingError.ambiguous("The pairing file contains credentials for both Remote Pairing and Lockdown protocols. Specify a preferred protocol to resolve ambiguity.")
++            throw PairingError.ambiguous("Tệp ghép nối chứa thông tin xác thực cho cả giao thức Ghép nối từ xa và Lockdown. Hãy chỉ định giao thức ưu tiên để giải quyết sự không rõ ràng.")
+         }
+ 
+         if hasRemoteRP {
+@@ -140,7 +140,7 @@ public enum PairingFileParser {
+         }
+ 
+         throw PairingError.invalidPlist(
+-            "Unrecognized pairing file format. " +
++            "Định dạng tệp ghép nối không nhận diện được. " +
+             "  • Missing .\(PairingProtocol.rppairing) attributes: \(missingRemoteRP); " +
+             "  • Missing .\(PairingProtocol.lockdown)  attributes: \(missingLockdown)."
+         )
+@@ -161,7 +161,7 @@ public enum PairingFileParser {
+         case .lockdown:
+             LockdownPairingFile.requiredKeys
+         case .unknown:
+-            throw PairingError.invalidPlist("Unknown pairing file format")
++            throw PairingError.invalidPlist("Định dạng tệp ghép nối không rõ")
+         }
+         
+         let filteredPlist = plist.filter { allowedKeys.contains($0.key) }
+@@ -180,7 +180,7 @@ public enum PairingFileParser {
+             case .lockdown:
+                 return try LockdownPairingFile(content: filteredContent, plist: filteredPlist, data: filteredData)
+             case .unknown:
+-                throw PairingError.invalidPlist("Unknown pairing file format")
++                throw PairingError.invalidPlist("Định dạng tệp ghép nối không rõ")
+         }
+     }
+ }
+diff --git a/Common/PairingProtocol.swift b/Common/PairingProtocol.swift
+index e995808..cb2812b 100644
+--- a/Common/PairingProtocol.swift
++++ b/Common/PairingProtocol.swift
+@@ -17,18 +17,18 @@ public enum PairingError: LocalizedError, CustomStringConvertible, Sendable {
+     public var errorDescription: String? {
+         switch self {
+         case .unreadable(let reason):
+-            return "The pairing file could not be read: \(reason)"
++            return "Không đọc được tệp ghép nối: \(reason)"
+         case .invalidPlist(let reason):
+-            return "The pairing file could not be parsed as a property list (plist): \(reason)"
++            return "Không phân tích được tệp ghép nối thành danh sách thuộc tính (plist): \(reason)"
+         case .incomplete(let protocolType, let missingKeys):
+             return "The pairing file is incomplete for .\(protocolType). Missing keys: \(missingKeys.joined(separator: ", "))."
+         case .ambiguous(let reason):
+-            return "The pairing file format is ambiguous: \(reason)"
++            return "Định dạng tệp ghép nối không rõ ràng: \(reason)"
+         }
+     }
+ 
+     public var description: String {
+-        errorDescription ?? "Pairing error"
++        errorDescription ?? "Lỗi ghép nối"
+     }
+ }
+ 
 diff --git a/DeviceGateway/BaseDeviceGateway.swift b/DeviceGateway/BaseDeviceGateway.swift
 index 2501584..7cd9355 100644
 --- a/DeviceGateway/BaseDeviceGateway.swift
@@ -36,11 +134,215 @@ index 0a581fb..6fdd55b 100644
      func setLogging(_ enabled: Bool)
  
      func fetchUDID() async throws -> String
+diff --git a/DeviceGateway/DeviceGatewayError.swift b/DeviceGateway/DeviceGatewayError.swift
+index 0814731..2c8a199 100644
+--- a/DeviceGateway/DeviceGatewayError.swift
++++ b/DeviceGateway/DeviceGatewayError.swift
+@@ -35,21 +35,21 @@ open class DeviceGatewayError: LocalizedError, CustomStringConvertible, @uncheck
+     open var errorDescription: String? {
+         switch code {
+         case .invalidPairingFile:
+-            return "The pairing file is invalid: \(reason)"
++            return "Tệp ghép nối không hợp lệ: \(reason)"
+         case .connectionFailed:
+-            return "Failed to connect to device: \(reason)"
++            return "Không kết nối được tới thiết bị: \(reason)"
+         case .serviceError:
+-            return "Service operation failed: \(reason)"
++            return "Thao tác dịch vụ thất bại: \(reason)"
+         case .noConnection:
+-            return reason.isEmpty ? "No connection to the device." : reason
++            return reason.isEmpty ? "Không có kết nối tới thiết bị." : reason
+         case .notInitialized:
+-            return reason.isEmpty ? "DeviceGateway not initialized. start() should be called first." : reason
++            return reason.isEmpty ? "DeviceGateway chưa khởi tạo. Cần gọi start() trước." : reason
+         case .deviceEndpointIpNotAvailable:
+-            return reason.isEmpty ? "Device endpoint IP is not available." : reason
++            return reason.isEmpty ? "IP điểm cuối thiết bị không khả dụng." : reason
+         case .invalidTargetEndpoint:
+-            return reason.isEmpty ? "Invalid target endpoint IP or port." : reason
++            return reason.isEmpty ? "IP hoặc cổng điểm cuối đích không hợp lệ." : reason
+         case .unsupportedOperation:
+-            return "Operation '\(reason)' is not supported."
++            return "Thao tác '\(reason)' không được hỗ trợ."
+         default:
+             return reason
+         }
 diff --git a/DeviceGateway/idevice/IdeviceGateway.swift b/DeviceGateway/idevice/IdeviceGateway.swift
-index 482018e..211bf91 100644
+index 482018e..749aeca 100644
 --- a/DeviceGateway/idevice/IdeviceGateway.swift
 +++ b/DeviceGateway/idevice/IdeviceGateway.swift
-@@ -583,7 +583,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+@@ -15,7 +15,7 @@ internal final class IdeviceGatewayError: DeviceGatewayError, @unchecked Sendabl
+     override var errorDescription: String? {
+         switch code {
+         case .connectionFailed:
+-            return "Failed to connect to device: \(reason)"
++            return "Không kết nối được tới thiết bị: \(reason)"
+         default:
+             return super.errorDescription
+         }
+@@ -165,8 +165,8 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                     verboseLog("[IdeviceGateway] start() calling rp_pairing_file_from_bytes")
+                     let err = rp_pairing_file_from_bytes(baseAddress, UInt(data.count), &pairingFile)
+                     if err != nil {
+-                        debugLog("[IdeviceGateway] start() rp_pairing_file_from_bytes failed")
+-                        throw IdeviceGatewayError(.invalidPairingFile, reason: "rp_pairing_file_from_bytes failed")
++                        debugLog("[IdeviceGateway] start() rp_pairing_file_from_bytes thất bại")
++                        throw IdeviceGatewayError(.invalidPairingFile, reason: "rp_pairing_file_from_bytes thất bại")
+                     }
+                 }
+             }
+@@ -181,8 +181,8 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                     verboseLog("[IdeviceGateway] start() loading lockdown pairing file bytes")
+                     let err = idevice_pairing_file_from_bytes(baseAddress, UInt(data.count), &pairingFile)
+                     if err != nil {
+-                        debugLog("[IdeviceGateway] start() idevice_pairing_file_from_bytes failed")
+-                        throw IdeviceGatewayError(.invalidPairingFile, reason: "idevice_pairing_file_from_bytes failed")
++                        debugLog("[IdeviceGateway] start() idevice_pairing_file_from_bytes thất bại")
++                        throw IdeviceGatewayError(.invalidPairingFile, reason: "idevice_pairing_file_from_bytes thất bại")
+                     }
+                     verboseLog("[IdeviceGateway] start() loaded lockdown pairingFile successfully")
+                 }
+@@ -214,7 +214,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             }
+             
+             guard inet_pton(AF_INET6, cleanIp, &addr6.sin6_addr) == 1 else {
+-                throw IdeviceGatewayError(.invalidTargetEndpoint, reason: "Invalid IPv6 address: \(ip)")
++                throw IdeviceGatewayError(.invalidTargetEndpoint, reason: "Địa chỉ IPv6 không hợp lệ: \(ip)")
+             }
+             
+             return try withUnsafePointer(to: &addr6) { ptr in
+@@ -229,7 +229,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             addr.sin_port = port.bigEndian
+             
+             guard inet_pton(AF_INET, ip, &addr.sin_addr) == 1 else {
+-                throw IdeviceGatewayError(.invalidTargetEndpoint, reason: "Invalid IPv4 address: \(ip)")
++                throw IdeviceGatewayError(.invalidTargetEndpoint, reason: "Địa chỉ IPv4 không hợp lệ: \(ip)")
+             }
+             
+             return try withUnsafePointer(to: &addr) { ptr in
+@@ -290,12 +290,12 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             defer { idevice_error_free(err) }
+             
+             if isPairingError(err) {
+-                let reason = "Handshake failed: \(msg.isEmpty ? "Unknown FFI error" : msg)"
++                let reason = "Handshake failed: \(msg.isEmpty ? "Lỗi FFI không rõ" : msg)"
+                 let error = IdeviceGatewayError(.invalidPairingFile, reason: reason)
+                 lastError = error
+                 throw error
+             } else {
+-                let error = IdeviceGatewayError(.connectionFailed, reason: msg.isEmpty ? "Tunnel creation failed" : msg)
++                let error = IdeviceGatewayError(.connectionFailed, reason: msg.isEmpty ? "Tạo đường hầm thất bại" : msg)
+                 lastError = error
+                 throw error
+             }
+@@ -362,7 +362,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 lastError = gwErr
+                 throw gwErr
+             } catch {
+-                let reason = "Service connection retry failed: \(error.localizedDescription)"
++                let reason = "Thử lại kết nối dịch vụ thất bại: \(error.localizedDescription)"
+                 let errObj = IdeviceGatewayError(.serviceError, reason: reason)
+                 lastError = errObj
+                 throw errObj
+@@ -381,12 +381,12 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 invalidateConnection()
+                 
+                 if isPairingError(secondErr) {
+-                    let reason = "Service connection failed, error: (\(retryMsg.isEmpty ? "Unknown FFI error" : retryMsg))"
++                    let reason = "Service connection failed, lỗi: (\(retryMsg.isEmpty ? "Lỗi FFI không rõ" : retryMsg))"
+                     let error = IdeviceGatewayError(.invalidPairingFile, reason: reason)
+                     lastError = error
+                     throw error
+                 } else {
+-                    let error = IdeviceGatewayError(.serviceError, reason: "Failed to connect to \(serviceName), error: (\(retryMsg.isEmpty ? "Unknown FFI error" : retryMsg))")
++                    let error = IdeviceGatewayError(.serviceError, reason: "Không kết nối được tới \(serviceName), lỗi: (\(retryMsg.isEmpty ? "Lỗi FFI không rõ" : retryMsg))")
+                     lastError = error
+                     throw error
+                 }
+@@ -394,7 +394,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         }
+         guard let client = client else {
+             debugLog("[IdeviceGateway] performWithService(\(serviceName)) client is nil")
+-            throw IdeviceGatewayError(.serviceError, reason: "Connected client for \(serviceName) was nil")
++            throw IdeviceGatewayError(.serviceError, reason: "Máy khách đã kết nối cho \(serviceName) rỗng (nil)")
+         }
+         defer {
+             verboseLog("[IdeviceGateway] performWithService(\(serviceName)) performing cleanup")
+@@ -457,7 +457,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             let msg = self.getErrorMessage(from: err)
+             debugLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) addr creation failed: code=\(err.pointee.code), message=\(msg)")
+             defer { idevice_error_free(err) }
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Failed to get usbmuxd addr: \(msg)")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không lấy được usbmuxd addr: \(msg)")
+         }
+         guard let addr = addr else {
+             debugLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) usbmuxd addr is nil")
+@@ -474,7 +474,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             debugLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) new_default_connection failed: code=\(connErr.pointee.code), message=\(msg)")
+             defer { idevice_error_free(connErr) }
+             idevice_usbmuxd_addr_free(addr)
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Failed to connect to usbmuxd: \(msg)")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không kết nối được tới usbmuxd: \(msg)")
+         }
+         
+         if let conn = conn {
+@@ -487,7 +487,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 debugLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) get_devices failed: code=\(devErr.pointee.code), message=\(msg)")
+                 defer { idevice_error_free(devErr) }
+                 idevice_usbmuxd_addr_free(addr)
+-                throw IdeviceGatewayError(.connectionFailed, reason: "Failed to list usbmuxd devices: \(msg)")
++                throw IdeviceGatewayError(.connectionFailed, reason: "Không liệt kê được usbmuxd devices: \(msg)")
+             }
+             verboseLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) found \(count) devices")
+             if count > 0, let devicesPtr = devices, let firstDev = devicesPtr.pointee {
+@@ -502,19 +502,19 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             } else {
+                 verboseLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) no devices found on usbmuxd")
+                 idevice_usbmuxd_addr_free(addr)
+-                throw IdeviceGatewayError(.connectionFailed, reason: "No devices found on usbmuxd")
++                throw IdeviceGatewayError(.connectionFailed, reason: "Không tìm thấy thiết bị nào trên usbmuxd")
+             }
+         } else {
+             debugLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) usbmuxd connection was nil")
+             idevice_usbmuxd_addr_free(addr)
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Usbmuxd connection was nil")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Kết nối usbmuxd rỗng (nil)")
+         }
+         
+         if let provErr = provErr {
+             let msg = self.getErrorMessage(from: provErr)
+             debugLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) provider creation failed: code=\(provErr.pointee.code), message=\(msg)")
+             defer { idevice_error_free(provErr) }
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Failed to create usbmuxd provider: \(msg)")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không tạo được usbmuxd provider: \(msg)")
+         }
+         guard let provider = provider else {
+             debugLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) provider is nil")
+@@ -534,11 +534,11 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             let msg = self.getErrorMessage(from: connectErr)
+             debugLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) connect failed: code=\(connectErr.pointee.code), message=\(msg)")
+             defer { idevice_error_free(connectErr) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to connect to \(serviceName), error: (\(msg))")
++            throw IdeviceGatewayError(.serviceError, reason: "Không kết nối được tới \(serviceName), lỗi: (\(msg))")
+         }
+         guard let client = client else {
+             debugLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) client is nil")
+-            throw IdeviceGatewayError(.serviceError, reason: "Connected client for \(serviceName) was nil")
++            throw IdeviceGatewayError(.serviceError, reason: "Máy khách đã kết nối cho \(serviceName) rỗng (nil)")
+         }
+         defer {
+             verboseLog("[IdeviceGateway] performWithUsbmuxdService(\(serviceName)) performing cleanup")
+@@ -576,14 +576,14 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             let msg = self.getErrorMessage(from: parseErr)
+             debugLog("[IdeviceGateway] error: Failed to parse temporary pairing file: \(msg)")
+             defer { safeFreeError(parseErr) }
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Failed to parse temporary pairing file: \(msg)")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không phân tích được temporary pairing file: \(msg)")
+         }
+         guard let tempPairingFile = tempPairingFile else {
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Temporary pairing file was nil")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Tệp ghép nối tạm rỗng (nil)")
          }
  
          var provider: OpaquePointer? = nil
@@ -49,8 +351,368 @@ index 482018e..211bf91 100644
              sockaddrPtr.withMemoryRebound(to: idevice_sockaddr.self, capacity: 1) { reboundPtr in
                  return idevice_tcp_provider_new(reboundPtr, tempPairingFile, MinimuxerConstants.appName, &provider)
              }
-@@ -1579,9 +1579,9 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
-             throw IdeviceGatewayError(.connectionFailed, reason: "Temporary pairing file was nil")
+@@ -592,7 +592,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             let msg = self.getErrorMessage(from: provErr)
+             debugLog("[IdeviceGateway] error: Failed to create TCP provider: \(msg)")
+             defer { safeFreeError(provErr) }
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Failed to create TCP provider: \(msg)")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không tạo được TCP provider: \(msg)")
+         }
+         guard let provider = provider else {
+             debugLog("[IdeviceGateway] error: TCP Provider was nil")
+@@ -612,7 +612,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             let msg = self.getErrorMessage(from: connectErr)
+             debugLog("[IdeviceGateway] error: \(serviceName) connect failed: code=\(connectErr.pointee.code), message=\(msg)")
+             defer { safeFreeError(connectErr) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to connect to \(serviceName), error: (\(msg))")
++            throw IdeviceGatewayError(.serviceError, reason: "Không kết nối được tới \(serviceName), lỗi: (\(msg))")
+         }
+         guard let client = client else {
+             throw IdeviceGatewayError(.noConnection)
+@@ -756,7 +756,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             return hwUdid
+         }
+         debugLog("[IdeviceGateway] fetchUDID: UniqueDeviceID retrieved is empty")
+-        throw IdeviceGatewayError(.serviceError, reason: "UniqueDeviceID not found on device")
++        throw IdeviceGatewayError(.serviceError, reason: "Không tìm thấy UniqueDeviceID trên thiết bị")
+     }
+ 
+     private func syncGetLockdownValue(key: String) throws -> String {
+@@ -777,7 +777,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 if let parseErr = parseErr {
+                     defer { safeFreeError(parseErr) }
+                     let msg = self.getErrorMessage(from: parseErr)
+-                    throw IdeviceGatewayError(.invalidPairingFile, reason: "Failed to parse pairing file: \(msg)")
++                    throw IdeviceGatewayError(.invalidPairingFile, reason: "Không phân tích được pairing file: \(msg)")
+                 }
+                 if let pf = pf {
+                     defer { idevice_pairing_file_free(pf) }
+@@ -788,7 +788,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                         let msg = self.getErrorMessage(from: sessionErr)
+                         debugLog("[IdeviceGateway] getLockdownValue lockdownd_start_session failed: \(msg)")
+                         if self.isPairingError(sessionErr) {
+-                            throw IdeviceGatewayError(.invalidPairingFile, reason: "Lockdown session failed (pairing invalid): \(msg)")
++                            throw IdeviceGatewayError(.invalidPairingFile, reason: "Phiên lockdown thất bại (ghép nối không hợp lệ): \(msg)")
+                         } else {
+                             throw IdeviceGatewayError(.connectionFailed, reason: "Lockdown session failed: \(msg)")
+                         }
+@@ -804,21 +804,21 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 debugLog("[IdeviceGateway] getLockdownValue lockdownd_get_value failed for \(key): \(msg)")
+                 defer { safeFreeError(valErr) }
+                 if self.isPairingError(valErr) {
+-                    throw IdeviceGatewayError(.invalidPairingFile, reason: "Failed to get lockdown value for key \(key), error: (\(msg))")
++                    throw IdeviceGatewayError(.invalidPairingFile, reason: "Không lấy được lockdown value for key \(key), lỗi: (\(msg))")
+                 } else {
+-                    throw IdeviceGatewayError(.serviceError, reason: "Failed to get lockdown value for key \(key), error: (\(msg))")
++                    throw IdeviceGatewayError(.serviceError, reason: "Không lấy được lockdown value for key \(key), lỗi: (\(msg))")
+                 }
+             }
+             guard let plistVal = plistVal else {
+                 debugLog("[IdeviceGateway] getLockdownValue plistVal is nil for \(key)")
+-                throw IdeviceGatewayError(.serviceError, reason: "Lockdown value for key '\(key)' is missing")
++                throw IdeviceGatewayError(.serviceError, reason: "Thiếu giá trị lockdown cho khóa '\(key)'")
+             }
+             defer {
+                 safeFreePlist(plistVal)
+             }
+             guard let val = getRustPlistString(plistVal) else {
+                 debugLog("[IdeviceGateway] getLockdownValue failed to parse plist string for \(key)")
+-                throw IdeviceGatewayError(.serviceError, reason: "Lockdown value for key '\(key)' could not be decoded as string")
++                throw IdeviceGatewayError(.serviceError, reason: "Không giải mã được giá trị lockdown cho khóa '\(key)' thành chuỗi")
+             }
+             verboseLog("[IdeviceGateway] getLockdownValue returned: \(val)")
+             return val
+@@ -842,7 +842,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                         let msg = self.getErrorMessage(from: installErr)
+                         debugLog("[IdeviceGateway] installProvisioningProfile() misagent_install failed: \(msg)")
+                         defer { safeFreeError(installErr) }
+-                        throw IdeviceGatewayError(.serviceError, reason: "Failed to install profile, error: (\(msg))")
++                        throw IdeviceGatewayError(.serviceError, reason: "Không cài được profile, lỗi: (\(msg))")
+                     }
+                     debugLog("[IdeviceGateway] installProvisioningProfile() misagent_install succeeded")
+                 }
+@@ -866,7 +866,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                     let msg = self.getErrorMessage(from: removeErr)
+                     debugLog("[IdeviceGateway] removeProvisioningProfile() misagent_remove failed: \(msg)")
+                     defer { safeFreeError(removeErr) }
+-                    throw IdeviceGatewayError(.serviceError, reason: "Failed to remove profile, error: (\(msg))")
++                    throw IdeviceGatewayError(.serviceError, reason: "Không xóa được profile, lỗi: (\(msg))")
+                 }
+                 debugLog("[IdeviceGateway] removeProvisioningProfile() misagent_remove succeeded")
+             }
+@@ -889,7 +889,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                     let msg = self.getErrorMessage(from: uninstallErr)
+                     debugLog("[IdeviceGateway] removeApp() installation_proxy_uninstall failed: \(msg)")
+                     defer { idevice_error_free(uninstallErr) }
+-                    throw IdeviceGatewayError(.serviceError, reason: "Failed to uninstall app, error: (\(msg))")
++                    throw IdeviceGatewayError(.serviceError, reason: "Không gỡ được app, lỗi: (\(msg))")
+                 }
+                 debugLog("[IdeviceGateway] removeApp() installation_proxy_uninstall succeeded")
+             }
+@@ -927,7 +927,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 let msg = self.getErrorMessage(from: openErr)
+                 debugLog("[IdeviceGateway] sendIpaAfc() afc_file_open failed: \(msg)")
+                 defer { idevice_error_free(openErr) }
+-                throw IdeviceGatewayError(.serviceError, reason: "Failed to open remote AFC file, error: (\(msg))")
++                throw IdeviceGatewayError(.serviceError, reason: "Không mở được remote AFC file, lỗi: (\(msg))")
+             }
+             defer {
+                 verboseLog("[IdeviceGateway] sendIpaAfc() closing remote file handle")
+@@ -942,7 +942,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                         let msg = self.getErrorMessage(from: writeErr)
+                         debugLog("[IdeviceGateway] sendIpaAfc() afc_file_write failed: \(msg)")
+                         defer { idevice_error_free(writeErr) }
+-                        throw IdeviceGatewayError(.serviceError, reason: "Failed to write to AFC file, error: (\(msg))")
++                        throw IdeviceGatewayError(.serviceError, reason: "Không ghi được vào AFC file, lỗi: (\(msg))")
+                     }
+                     debugLog("[IdeviceGateway] sendIpaAfc() afc_file_write succeeded")
+                 }
+@@ -967,7 +967,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                     let msg = self.getErrorMessage(from: installErr)
+                     debugLog("[IdeviceGateway] installIpa() installation_proxy_install failed: \(msg)")
+                     defer { idevice_error_free(installErr) }
+-                    throw IdeviceGatewayError(.serviceError, reason: "Failed to install IPA, error: (\(msg))")
++                    throw IdeviceGatewayError(.serviceError, reason: "Không cài được IPA, lỗi: (\(msg))")
+                 }
+                 debugLog("[IdeviceGateway] installIpa() installation_proxy_install succeeded")
+             }
+@@ -1005,7 +1005,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 includingPropertiesForKeys: [.isDirectoryKey],
+                 options: []
+             ) else {
+-                throw IdeviceGatewayError(.serviceError, reason: "Failed to enumerate \(appURL.path)")
++                throw IdeviceGatewayError(.serviceError, reason: "Không liệt kê được \(appURL.path)")
+             }
+ 
+             for case let fileURL as URL in enumerator {
+@@ -1027,7 +1027,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                     if let openErr = openErr {
+                         let msg = self.getErrorMessage(from: openErr)
+                         defer { idevice_error_free(openErr) }
+-                        throw IdeviceGatewayError(.serviceError, reason: "Failed to open remote AFC file \(remoteItemPath): \(msg)")
++                        throw IdeviceGatewayError(.serviceError, reason: "Không mở được remote AFC file \(remoteItemPath): \(msg)")
+                     }
+                     defer {
+                         if let fileHandle = fileHandle {
+@@ -1043,7 +1043,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                                 if let writeErr = writeErr {
+                                     let msg = self.getErrorMessage(from: writeErr)
+                                     defer { idevice_error_free(writeErr) }
+-                                    throw IdeviceGatewayError(.serviceError, reason: "Failed to write to AFC file \(remoteItemPath): \(msg)")
++                                    throw IdeviceGatewayError(.serviceError, reason: "Không ghi được vào AFC file \(remoteItemPath): \(msg)")
+                                 }
+                             }
+                         }
+@@ -1075,7 +1075,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                     let msg = self.getErrorMessage(from: installErr)
+                     debugLog("[IdeviceGateway] installAppBundle() installation_proxy_install failed: \(msg)")
+                     defer { idevice_error_free(installErr) }
+-                    throw IdeviceGatewayError(.serviceError, reason: "Failed to install App directory, error: (\(msg))")
++                    throw IdeviceGatewayError(.serviceError, reason: "Không cài được App directory, lỗi: (\(msg))")
+                 }
+                 debugLog("[IdeviceGateway] installAppBundle() installation_proxy_install succeeded")
+             }
+@@ -1101,14 +1101,14 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                     let msg = self.getErrorMessage(from: err)
+                     debugLog("[IdeviceGateway] getAppPaths() installation_proxy_get_apps failed: \(msg)")
+                     defer { idevice_error_free(err) }
+-                    throw IdeviceGatewayError(.serviceError, reason: "Failed to lookup app paths, error: (\(msg))")
++                    throw IdeviceGatewayError(.serviceError, reason: "Không tra cứu được app paths, lỗi: (\(msg))")
+                 }
+             }
+             
+             verboseLog("[IdeviceGateway] getAppPaths() installation_proxy_get_apps returned outLen: \(outLen)")
+             guard let resultPtr = outResult, outLen > 0 else {
+                 verboseLog("[IdeviceGateway] getAppPaths() app not found")
+-                throw IdeviceGatewayError(.serviceError, reason: "App not found: \(appId)")
++                throw IdeviceGatewayError(.serviceError, reason: "Không tìm thấy ứng dụng: \(appId)")
+             }
+             
+             let plistArray = resultPtr.assumingMemoryBound(to: plist_t?.self)
+@@ -1150,7 +1150,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             
+             if container.isEmpty || bundlePath.isEmpty {
+                 debugLog("[IdeviceGateway] getAppPaths() container or bundlePath is empty")
+-                throw IdeviceGatewayError(.serviceError, reason: "Failed to resolve app paths")
++                throw IdeviceGatewayError(.serviceError, reason: "Không xác định được đường dẫn ứng dụng")
+             }
+             return (container, bundlePath, executableName)
+         }
+@@ -1177,7 +1177,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                     let msg = self.getErrorMessage(from: sendErr)
+                     debugLog("[IdeviceGateway] sendDebugProxyCommand() failed for command \(name): \(msg)")
+                     defer { idevice_error_free(sendErr) }
+-                    throw IdeviceGatewayError(.serviceError, reason: "Failed to send command to debug proxy: \(name), error: (\(msg))")
++                    throw IdeviceGatewayError(.serviceError, reason: "Không gửi được command to debug proxy: \(name), lỗi: (\(msg))")
+                 }
+                 if let response = response {
+                     let respStr = String(cString: response)
+@@ -1190,7 +1190,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 }
+             } else {
+                 debugLog("[IdeviceGateway] sendDebugProxyCommand() failed to construct command \(name)")
+-                throw IdeviceGatewayError(.serviceError, reason: "Failed to construct debug proxy command: \(name)")
++                throw IdeviceGatewayError(.serviceError, reason: "Không tạo được debug proxy command: \(name)")
+             }
+         }
+     }
+@@ -1213,7 +1213,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 let msg = self.getErrorMessage(from: err)
+                 debugLog("[IdeviceGateway] failed to start debugserver: \(msg)")
+                 defer { idevice_error_free(err) }
+-                throw IdeviceGatewayError(.serviceError, reason: "Failed to start debugserver service, error: (\(msg))")
++                throw IdeviceGatewayError(.serviceError, reason: "Không khởi động được debugserver service, lỗi: (\(msg))")
+             }
+         }
+ 
+@@ -1227,7 +1227,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if let addrErr = addrErr {
+             debugLog("[IdeviceGateway] connectDebugProxy default_addr_new failed")
+             defer { idevice_error_free(addrErr) }
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Failed to get usbmuxd default addr")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không lấy được usbmuxd default addr")
+         }
+         guard let addr = addr else {
+             throw IdeviceGatewayError(.connectionFailed, reason: "Usbmuxd default addr was nil")
+@@ -1239,10 +1239,10 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if let connErr = connErr {
+             debugLog("[IdeviceGateway] connectDebugProxy new_default_connection failed")
+             defer { idevice_error_free(connErr) }
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Failed to create usbmuxd connection")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không tạo được usbmuxd connection")
+         }
+         guard let conn = conn else {
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Usbmuxd connection was nil")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Kết nối usbmuxd rỗng (nil)")
+         }
+         defer { idevice_usbmuxd_connection_free(conn) }
+ 
+@@ -1252,10 +1252,10 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if let devErr = devErr {
+             debugLog("[IdeviceGateway] connectDebugProxy get_devices failed")
+             defer { idevice_error_free(devErr) }
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Failed to list usbmuxd devices")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không liệt kê được usbmuxd devices")
+         }
+         guard count > 0, let devicesPtr = devices, let firstDev = devicesPtr.pointee else {
+-            throw IdeviceGatewayError(.connectionFailed, reason: "No devices found on usbmuxd")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không tìm thấy thiết bị nào trên usbmuxd")
+         }
+         defer { idevice_usbmuxd_device_list_free(devices, count) }
+ 
+@@ -1267,10 +1267,10 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if let connectErr = connectErr {
+             debugLog("[IdeviceGateway] connectDebugProxy connect_to_device failed")
+             defer { idevice_error_free(connectErr) }
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Failed to connect to debugserver port \(port)")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không kết nối được tới debugserver port \(port)")
+         }
+         guard let debugDevice = debugDevice else {
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Debug device handle was nil")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Tay cầm thiết bị gỡ lỗi rỗng (nil)")
+         }
+         defer { idevice_free(debugDevice) }
+ 
+@@ -1279,7 +1279,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if let streamErr = streamErr {
+             debugLog("[IdeviceGateway] connectDebugProxy idevice_to_stream failed")
+             defer { idevice_error_free(streamErr) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to convert device connection to stream")
++            throw IdeviceGatewayError(.serviceError, reason: "Không chuyển được device connection to stream")
+         }
+         guard let stream = stream else {
+             throw IdeviceGatewayError(.serviceError, reason: "Stream was nil")
+@@ -1292,7 +1292,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             debugLog("[IdeviceGateway] connectDebugProxy debug_proxy_new failed: \(msg)")
+             defer { idevice_error_free(proxyErr) }
+             idevice_stream_free(stream)
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to create debug proxy client, error: (\(msg))")
++            throw IdeviceGatewayError(.serviceError, reason: "Không tạo được debug proxy client, lỗi: (\(msg))")
+         }
+         guard let debugProxyClient = debugProxyClient else {
+             idevice_stream_free(stream)
+@@ -1322,7 +1322,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 let msg = self.getErrorMessage(from: argvErr)
+                 debugLog("[IdeviceGateway] launchAppPre17() debug_proxy_set_argv failed: \(msg)")
+                 defer { idevice_error_free(argvErr) }
+-                throw IdeviceGatewayError(.serviceError, reason: "Failed to set debug proxy argv, error: (\(msg))")
++                throw IdeviceGatewayError(.serviceError, reason: "Không đặt được debug proxy argv, lỗi: (\(msg))")
+             }
+             if let response = response {
+                 let respStr = String(cString: response)
+@@ -1362,7 +1362,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                     let targetName = executableName ?? appId
+                     throw IdeviceGatewayError(
+                         .serviceError,
+-                        reason: "App '\(targetName)' is not running. Please open the app and keep it in the background, then enable JIT."
++                        reason: "Ứng dụng '\(targetName)' không đang chạy. Hãy mở ứng dụng, giữ nó ở nền, rồi bật JIT."
+                     )
+                 }
+                 if pid > 0 {
+@@ -1392,7 +1392,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 }
+             }
+         } else {
+-            throw IdeviceGatewayError(.unsupportedOperation, reason: "Attaching to process by PID is only supported in .rppairing mode")
++            throw IdeviceGatewayError(.unsupportedOperation, reason: "Gắn vào tiến trình theo PID chỉ được hỗ trợ ở chế độ .rppairing")
+         }
+     }
+ 
+@@ -1415,7 +1415,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 let msg = self.getErrorMessage(from: copyErr)
+                 debugLog("[IdeviceGateway] dumpProfiles() misagent_copy_all failed: \(msg)")
+                 defer { idevice_error_free(copyErr) }
+-                throw IdeviceGatewayError(.serviceError, reason: "Failed to copy profiles from misagent, error: (\(msg))")
++                throw IdeviceGatewayError(.serviceError, reason: "Không sao chép được profiles from misagent, lỗi: (\(msg))")
+             }
+ 
+             let path = docsPath.hasPrefix("file://") ? String(docsPath.dropFirst(7)) : docsPath
+@@ -1467,7 +1467,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                let msg = self.getErrorMessage(from: getErr)
+                debugLog("[IdeviceGateway] performHeartbeat() heartbeat_get_marco failed: \(msg)")
+                defer { idevice_error_free(getErr) }
+-               throw IdeviceGatewayError(.serviceError, reason: "Heartbeat receive failed, error: (\(msg))")
++               throw IdeviceGatewayError(.serviceError, reason: "Heartbeat receive failed, lỗi: (\(msg))")
+            }
+            verboseLog("[IdeviceGateway] performHeartbeat() calling heartbeat_send_polo")
+            let sendErr = heartbeat_send_polo(client)
+@@ -1475,7 +1475,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                let msg = self.getErrorMessage(from: sendErr)
+                debugLog("[IdeviceGateway] performHeartbeat() heartbeat_send_polo failed: \(msg)")
+                defer { idevice_error_free(sendErr) }
+-               throw IdeviceGatewayError(.serviceError, reason: "Heartbeat send failed, error: (\(msg))")
++               throw IdeviceGatewayError(.serviceError, reason: "Heartbeat send failed, lỗi: (\(msg))")
+            }
+            debugLog("[IdeviceGateway] performHeartbeat() succeeded, newInterval: \(newInterval.pointee)")
+        }
+@@ -1504,7 +1504,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             if let valErr = valErr {
+                 debugLog("[IdeviceGateway] mountPersonalizedDdiRsd() lockdownd_get_value failed")
+                 defer { idevice_error_free(valErr) }
+-                throw IdeviceGatewayError(.serviceError, reason: "Failed to get UniqueChipID")
++                throw IdeviceGatewayError(.serviceError, reason: "Không lấy được UniqueChipID")
+             }
+             if let plistVal = plistVal {
+                 defer { plist_free(plistVal) }
+@@ -1541,7 +1541,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                             let msg = self.getErrorMessage(from: mountErr)
+                             debugLog("[IdeviceGateway] mountPersonalizedDdiRsd() mount failed: code=\(mountErr.pointee.code), message=\(msg)")
+                             defer { idevice_error_free(mountErr) }
+-                            throw IdeviceGatewayError(.serviceError, reason: "Failed to mount personalized DDI, error: (\(msg))")
++                            throw IdeviceGatewayError(.serviceError, reason: "Không gắn kết được personalized DDI, lỗi: (\(msg))")
+                         }
+                         debugLog("[IdeviceGateway] mountPersonalizedDdiRsd() mount succeeded")
+                     }
+@@ -1573,15 +1573,15 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             let msg = self.getErrorMessage(from: parseErr)
+             debugLog("[IdeviceGateway] error: Failed to parse temporary pairing file: \(msg)")
+             defer { safeFreeError(parseErr) }
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Failed to parse temporary pairing file: \(msg)")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không phân tích được temporary pairing file: \(msg)")
+         }
+         guard let tempPairingFile = tempPairingFile else {
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Temporary pairing file was nil")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Tệp ghép nối tạm rỗng (nil)")
          }
  
 -        verboseLog("[IdeviceGateway] creating TCP provider to \(deviceEndpointIp):\(MinimuxerConstants.lockdowndPort)...")
@@ -61,8 +723,849 @@ index 482018e..211bf91 100644
              sockaddrPtr.withMemoryRebound(to: idevice_sockaddr.self, capacity: 1) { reboundPtr in
                  return idevice_tcp_provider_new(reboundPtr, tempPairingFile, MinimuxerConstants.appName, &provider)
              }
+@@ -1589,7 +1589,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if let provErr = provErr {
+             debugLog("[IdeviceGateway] error: Failed to create TCP provider")
+             defer { safeFreeError(provErr) }
+-            throw IdeviceGatewayError(.connectionFailed, reason: "Failed to create TCP provider")
++            throw IdeviceGatewayError(.connectionFailed, reason: "Không tạo được TCP provider")
+         }
+         guard let provider = provider else {
+             debugLog("[IdeviceGateway] error: TCP Provider was nil")
+@@ -1633,10 +1633,10 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 let getPfErr = idevice_provider_get_pairing_file(provider, &pf)
+                 if let getPfErr = getPfErr {
+                     defer { idevice_error_free(getPfErr) }
+-                    throw IdeviceGatewayError(.connectionFailed, reason: "Failed to get pairing file for session retry")
++                    throw IdeviceGatewayError(.connectionFailed, reason: "Không lấy được pairing file for session retry")
+                 }
+                 guard let pf = pf else {
+-                    throw IdeviceGatewayError(.connectionFailed, reason: "Pairing file nil for session retry")
++                    throw IdeviceGatewayError(.connectionFailed, reason: "Tệp ghép nối rỗng (nil) khi thử lại phiên")
+                 }
+                 defer { idevice_pairing_file_free(pf) }
+                 let sessionErr = lockdownd_start_session(lockdownClient, pf)
+@@ -1650,14 +1650,14 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 if let valErr2 = valErr2 {
+                     debugLog("[IdeviceGateway] error: lockdownd_get_value failed with session too")
+                     defer { idevice_error_free(valErr2) }
+-                    throw IdeviceGatewayError(.serviceError, reason: "Failed to get UniqueChipID")
++                    throw IdeviceGatewayError(.serviceError, reason: "Không lấy được UniqueChipID")
+                 }
+             }
+             if let plistVal = plistVal {
+                 defer { plist_free(plistVal) }
+                 if plist_dict_get_item(plistVal, "Error") != nil {
+                     debugLog("[IdeviceGateway] error: UniqueChipID returned error plist")
+-                    throw IdeviceGatewayError(.serviceError, reason: "Failed to get UniqueChipID: Prohibited")
++                    throw IdeviceGatewayError(.serviceError, reason: "Không lấy được UniqueChipID: Bị cấm")
+                 }
+                 var val: UInt64 = 0
+                 plist_get_uint_val(plistVal, &val)
+@@ -1673,7 +1673,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             debugLog("[IdeviceGateway] error: image_mounter_connect failed")
+             providerToFree = nil
+             defer { idevice_error_free(mounterConnectErr) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to connect to image mounter")
++            throw IdeviceGatewayError(.serviceError, reason: "Không kết nối được tới image mounter")
+         }
+         guard let mounterClient = mounterClient else {
+             debugLog("[IdeviceGateway] error: mounterClient was nil")
+@@ -1706,7 +1706,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                         let msg = self.getErrorMessage(from: mountErr)
+                         debugLog("[IdeviceGateway] mountPersonalizedDdiIdevice() mount failed: code=\(mountErr.pointee.code), message=\(msg)")
+                         defer { idevice_error_free(mountErr) }
+-                        throw IdeviceGatewayError(.serviceError, reason: "Failed to mount personalized DDI, error: (\(msg))")
++                        throw IdeviceGatewayError(.serviceError, reason: "Không gắn kết được personalized DDI, lỗi: (\(msg))")
+                     }
+                     verboseLog("[IdeviceGateway] mountPersonalizedDdiIdevice() mount succeeded")
+                 }
+@@ -1812,7 +1812,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                         let msg = self.getErrorMessage(from: uploadErr)
+                         debugLog("[IdeviceGateway] mountDeveloperImage() upload failed: \(msg)")
+                         defer { idevice_error_free(uploadErr) }
+-                        throw IdeviceGatewayError(.serviceError, reason: "Failed to upload developer image, error: (\(msg))")
++                        throw IdeviceGatewayError(.serviceError, reason: "Không tải lên được developer image, lỗi: (\(msg))")
+                     }
+                     debugLog("[IdeviceGateway] mountDeveloperImage() upload succeeded")
+                 }
+@@ -1834,7 +1834,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                     let msg = self.getErrorMessage(from: mountErr)
+                     debugLog("[IdeviceGateway] mountDeveloperImage() mount failed: code=\(mountErr.pointee.code), message=\(msg)")
+                     defer { idevice_error_free(mountErr) }
+-                    throw IdeviceGatewayError(.serviceError, reason: "Failed to mount developer image, error: (\(msg))")
++                    throw IdeviceGatewayError(.serviceError, reason: "Không gắn kết được developer image, lỗi: (\(msg))")
+                 }
+                 debugLog("[IdeviceGateway] mountDeveloperImage() mount succeeded")
+             }
+@@ -1848,10 +1848,10 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if let genErr = genErr {
+             debugLog("[IdeviceGateway] generatePairingFile() rp_pairing_file_generate failed")
+             defer { idevice_error_free(genErr) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to generate pairing file")
++            throw IdeviceGatewayError(.serviceError, reason: "Không tạo được pairing file")
+         }
+         guard let rpf = rpf else {
+-            throw IdeviceGatewayError(.serviceError, reason: "Generated pairing file is nil")
++            throw IdeviceGatewayError(.serviceError, reason: "Tệp ghép nối đã tạo rỗng (nil)")
+         }
+ 
+         var dataPtr: UnsafeMutablePointer<UInt8>? = nil
+@@ -1862,7 +1862,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             debugLog("[IdeviceGateway] generatePairingFile() rp_pairing_file_to_bytes failed")
+             defer { idevice_error_free(toBytesErr) }
+             rp_pairing_file_free(rpf)
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to serialize pairing file to bytes")
++            throw IdeviceGatewayError(.serviceError, reason: "Không tuần tự hóa được pairing file to bytes")
+         }
+ 
+         var identifier = ""
+@@ -1878,7 +1878,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if identifier.isEmpty {
+             debugLog("[IdeviceGateway] generatePairingFile() failed: parsed identifier is empty")
+             rp_pairing_file_free(rpf)
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to parse identifier from pairing file")
++            throw IdeviceGatewayError(.serviceError, reason: "Không phân tích được identifier from pairing file")
+         }
+ 
+         return (rpf, identifier)
+@@ -1898,7 +1898,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if let writeErr = writeErr {
+             debugLog("[IdeviceGateway] finalizeAndSavePairedDevice() rp_pairing_file_write failed")
+             defer { idevice_error_free(writeErr) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to write pairing file to path")
++            throw IdeviceGatewayError(.serviceError, reason: "Không ghi được pairing file to path")
+         }
+ 
+         var pairedDataPtr: UnsafeMutablePointer<UInt8>? = nil
+@@ -1908,7 +1908,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if let serializeErr = serializeErr {
+             debugLog("[IdeviceGateway] finalizeAndSavePairedDevice() rp_pairing_file_to_bytes failed")
+             defer { idevice_error_free(serializeErr) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to serialize paired file")
++            throw IdeviceGatewayError(.serviceError, reason: "Không tuần tự hóa được paired file")
+         }
+ 
+         var altIrkHex = initialAltIrk?.map { String(format: "%02x", $0) }.joined() ?? ""
+@@ -2039,12 +2039,12 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if let acceptErr = acceptErr {
+             debugLog("[IdeviceGateway] startWirelessPair() pairable_host_accept_fd failed")
+             defer { idevice_error_free(acceptErr) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Pairing failed or cancelled")
++            throw IdeviceGatewayError(.serviceError, reason: "Ghép nối thất bại hoặc đã hủy")
+         }
+ 
+         guard let pairedRpf = pairedRpf else {
+             debugLog("[IdeviceGateway] startWirelessPair() pairedRpf is nil")
+-            throw IdeviceGatewayError(.serviceError, reason: "No pairing file returned")
++            throw IdeviceGatewayError(.serviceError, reason: "Không có tệp ghép nối nào được trả về")
+         }
+         defer { rp_pairing_file_free(pairedRpf) }
+ 
+@@ -2133,7 +2133,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+ 
+         guard !targetIp.isEmpty, targetPort > 0 else {
+             debugLog("[IdeviceGateway] triggerWirelessPair() failed because target endpoint is invalid: \(targetIp):\(targetPort)")
+-            throw IdeviceGatewayError(.invalidTargetEndpoint, reason: "Target endpoint IP (\(targetIp)) or port (\(targetPort)) is invalid")
++            throw IdeviceGatewayError(.invalidTargetEndpoint, reason: "IP điểm cuối đích (\(targetIp)) hoặc cổng (\(targetPort)) không hợp lệ")
+         }
+ 
+         class PinContext {
+@@ -2182,7 +2182,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         }
+ 
+         if let err = err {
+-            let msg = err.pointee.message != nil ? String(cString: err.pointee.message!) : "Pairing failed"
++            let msg = err.pointee.message != nil ? String(cString: err.pointee.message!) : "Ghép nối thất bại"
+             debugLog("[IdeviceGateway] triggerWirelessPair() pairing failed: \(msg)")
+             defer { idevice_error_free(err) }
+             throw IdeviceGatewayError(.serviceError, reason: msg)
+@@ -2245,14 +2245,14 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+                 let msg = self.getErrorMessage(from: err)
+                 debugLog("[IdeviceGateway] startHouseArrestAfc() house_arrest_vend_container failed: \(msg)")
+                 defer { safeFreeError(err) }
+-                throw IdeviceGatewayError(.serviceError, reason: "Failed to vend container for \(bundleId), error: (\(msg))")
++                throw IdeviceGatewayError(.serviceError, reason: "Không cấp được container for \(bundleId), lỗi: (\(msg))")
+             }
+             debugLog("[IdeviceGateway] startHouseArrestAfc() house_arrest_vend_container succeeded")
+         }
+         
+         guard let resultHandle = afcHandle else {
+             debugLog("[IdeviceGateway] startHouseArrestAfc() resulting AFC handle is nil")
+-            throw IdeviceGatewayError(.serviceError, reason: "AFC handle is nil after vend_container")
++            throw IdeviceGatewayError(.serviceError, reason: "Tay cầm AFC rỗng (nil) sau vend_container")
+         }
+         return resultHandle
+     }
+@@ -2268,7 +2268,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             let msg = self.getErrorMessage(from: err)
+             debugLog("[IdeviceGateway] afcListDirectory() afc_list_directory failed for: \(path), error: (\(msg))")
+             defer { safeFreeError(err) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to list directory: \(path), error: (\(msg))")
++            throw IdeviceGatewayError(.serviceError, reason: "Không liệt kê được directory: \(path), lỗi: (\(msg))")
+         }
+         var items: [String] = []
+         if let entries = entriesRaw {
+@@ -2294,7 +2294,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             let msg = self.getErrorMessage(from: openErr)
+             debugLog("[IdeviceGateway] afcReadFile() afc_file_open failed for: \(path), error: (\(msg))")
+             defer { safeFreeError(openErr) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to open file: \(path), error: (\(msg))")
++            throw IdeviceGatewayError(.serviceError, reason: "Không mở được file: \(path), lỗi: (\(msg))")
+         }
+         defer {
+             verboseLog("[IdeviceGateway] afcReadFile() closing file handle")
+@@ -2308,7 +2308,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+             let msg = self.getErrorMessage(from: readErr)
+             debugLog("[IdeviceGateway] afcReadFile() afc_file_read_entire failed, error: (\(msg))")
+             defer { safeFreeError(readErr) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to read file: \(path), error: (\(msg))")
++            throw IdeviceGatewayError(.serviceError, reason: "Không đọc được file: \(path), lỗi: (\(msg))")
+         }
+         
+         if let ptr = dataPtr {
+@@ -2331,7 +2331,7 @@ public final class IdeviceGateway: BaseDeviceGateway, DeviceGatewayAPI, @uncheck
+         if let err = err {
+             debugLog("[IdeviceGateway] afcGetFileInfo() afc_get_file_info failed for: \(path)")
+             defer { safeFreeError(err) }
+-            throw IdeviceGatewayError(.serviceError, reason: "Failed to get info for path: \(path)")
++            throw IdeviceGatewayError(.serviceError, reason: "Không lấy được info for path: \(path)")
+         }
+         defer {
+             var mutableInfo = info
+diff --git a/DeviceGateway/libimobiledevice/LibimobiledeviceGateway.swift b/DeviceGateway/libimobiledevice/LibimobiledeviceGateway.swift
+index 44de525..bae1f64 100644
+--- a/DeviceGateway/libimobiledevice/LibimobiledeviceGateway.swift
++++ b/DeviceGateway/libimobiledevice/LibimobiledeviceGateway.swift
+@@ -17,15 +17,15 @@ internal final class LibimobiledeviceGatewayError: DeviceGatewayError, @unchecke
+     override var errorDescription: String? {
+         switch code {
+         case .connectionFailed:
+-            return "Failed to connect to device via libimobiledevice: \(reason)"
++            return "Không kết nối được tới thiết bị qua libimobiledevice: \(reason)"
+         case .serviceError:
+-            return "libimobiledevice service operation failed: \(reason)"
++            return "Thao tác dịch vụ libimobiledevice thất bại: \(reason)"
+         case .noConnection:
+-            return "No connection to the device via libimobiledevice."
++            return "Không có kết nối tới thiết bị qua libimobiledevice."
+         case .notInitialized:
+-            return "LibimobiledeviceGateway not initialized. start() should be called first."
++            return "LibimobiledeviceGateway chưa khởi tạo. Cần gọi start() trước."
+         case .unsupportedOperation:
+-            return "Operation '\(reason)' is not supported by libimobiledevice gateway."
++            return "Thao tác '\(reason)' không được cổng libimobiledevice hỗ trợ."
+         default:
+             return super.errorDescription
+         }
+@@ -140,7 +140,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+     private func requireDeviceEndpointIp() throws -> String {
+         guard let ip = self.deviceEndpointIp, !ip.isEmpty else {
+             debugLog("[LibimobiledeviceGateway] operation failed because deviceEndpointIp is nil or empty")
+-            throw LibimobiledeviceGatewayError(.deviceEndpointIpNotAvailable, reason: "Device endpoint IP has not been configured")
++            throw LibimobiledeviceGatewayError(.deviceEndpointIpNotAvailable, reason: "IP điểm cuối thiết bị chưa được cấu hình")
+         }
+         return ip
+     }
+@@ -155,7 +155,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         var client: rppairing_client_t? = nil
+         let err = rppairing_client_new(host, port, MinimuxerConstants.appName, &client)
+         guard err == RPPAIRING_E_SUCCESS, let client = client else {
+-            throw LibimobiledeviceGatewayError(.connectionFailed, reason: "rppairing_client_new failed to connect to \(host):\(port): code \(err.rawValue)")
++            throw LibimobiledeviceGatewayError(.connectionFailed, reason: "rppairing_client_new không kết nối được tới \(host):\(port): code \(err.rawValue)")
+         }
+         defer { rppairing_client_free(client) }
+ 
+@@ -163,7 +163,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         let connErr = rppairing_pair_verify(client, &mutIdentity)
+         guard connErr == RPPAIRING_E_SUCCESS else {
+             debugLog("[LibimobiledeviceGateway] rppairing_pair_verify failed with code: \(connErr.rawValue)")
+-            throw LibimobiledeviceGatewayError(.connectionFailed, reason: "rppairing_pair_verify failed: code \(connErr.rawValue)")
++            throw LibimobiledeviceGatewayError(.connectionFailed, reason: "rppairing_pair_verify thất bại: mã \(connErr.rawValue)")
+         }
+         debugLog("[LibimobiledeviceGateway] rppairing_pair_verify succeeded!")
+ 
+@@ -197,7 +197,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             let listErr = rppairing_create_tunnel_listener(client, &tunnelPort)
+             guard listErr == RPPAIRING_E_SUCCESS else {
+                 debugLog("[LibimobiledeviceGateway] rppairing_create_tunnel_listener failed: \(listErr.rawValue)")
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "rppairing_create_tunnel_listener failed: code \(listErr.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "rppairing_create_tunnel_listener thất bại: mã \(listErr.rawValue)")
+             }
+             debugLog("[LibimobiledeviceGateway] tunnel listener created on port: \(tunnelPort)")
+ 
+@@ -206,7 +206,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             let keyErr = rppairing_get_encryption_key(client, &psk, &pskLen)
+             guard keyErr == RPPAIRING_E_SUCCESS else {
+                 debugLog("[LibimobiledeviceGateway] rppairing_get_encryption_key failed: \(keyErr.rawValue)")
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "rppairing_get_encryption_key failed: code \(keyErr.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "rppairing_get_encryption_key thất bại: mã \(keyErr.rawValue)")
+             }
+             debugLog("[LibimobiledeviceGateway] encryption key retrieved (\(pskLen) bytes)")
+ 
+@@ -215,7 +215,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             let tunErr = rppairing_tunnel_connect(host, tunnelPort, psk, pskLen, &tunnelInfo, &tunnel)
+             guard tunErr == RPPAIRING_E_SUCCESS, let tunnel = tunnel else {
+                 debugLog("[LibimobiledeviceGateway] rppairing_tunnel_connect failed: \(tunErr.rawValue)")
+-                throw LibimobiledeviceGatewayError(.connectionFailed, reason: "rppairing_tunnel_connect failed: code \(tunErr.rawValue)")
++                throw LibimobiledeviceGatewayError(.connectionFailed, reason: "rppairing_tunnel_connect thất bại: mã \(tunErr.rawValue)")
+             }
+ 
+             let serverAddr = withUnsafePointer(to: &tunnelInfo.server_address) { ptr in
+@@ -252,7 +252,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         var rsd: rppairing_rsd_t? = nil
+         let rsdErr = rppairing_rsd_connect(tunnel, &rsd)
+         guard rsdErr == RPPAIRING_E_SUCCESS, let rsd = rsd else {
+-            throw LibimobiledeviceGatewayError(.serviceError, reason: "rppairing_rsd_connect failed: code \(rsdErr.rawValue)")
++            throw LibimobiledeviceGatewayError(.serviceError, reason: "rppairing_rsd_connect thất bại: mã \(rsdErr.rawValue)")
+         }
+         self.activeRsd = rsd
+         return rsd
+@@ -265,14 +265,14 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             var servicePort: UInt16 = 0
+             let portErr = rppairing_rsd_get_service_port(rsd, service.rawValue, &servicePort)
+             guard portErr == RPPAIRING_E_SUCCESS, servicePort > 0 else {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "RSD service \(service.rawValue) not found or port invalid (code \(portErr.rawValue))")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "Không tìm thấy dịch vụ RSD \(service.rawValue) hoặc cổng không hợp lệ (mã \(portErr.rawValue))")
+             }
+ 
+             debugLog("[LibimobiledeviceGateway] Connecting to RSD service \(service.rawValue) on port \(servicePort)...")
+             var stream: rppairing_service_stream_t? = nil
+             let streamErr = rppairing_connect_service_stream(tunnel, servicePort, &stream)
+             guard streamErr == RPPAIRING_E_SUCCESS, let stream = stream else {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "rppairing_connect_service_stream failed: code \(streamErr.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "rppairing_connect_service_stream thất bại: mã \(streamErr.rawValue)")
+             }
+             defer { rppairing_service_stream_close(stream) }
+ 
+@@ -294,11 +294,11 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+     private func rsdSendPlist(_ stream: rppairing_service_stream_t, dict: [String: Any]) throws {
+         let plistData = try PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
+         guard let xmlStr = String(data: plistData, encoding: .utf8) else {
+-            throw LibimobiledeviceGatewayError(.serviceError, reason: "Failed to encode XML Plist")
++            throw LibimobiledeviceGatewayError(.serviceError, reason: "Không mã hóa được Plist XML")
+         }
+         let err = rppairing_service_stream_send_plist(stream, xmlStr, xmlStr.utf8.count)
+         if err != RPPAIRING_E_SUCCESS {
+-            throw LibimobiledeviceGatewayError(.serviceError, reason: "rsdSendPlist failed: code \(err.rawValue)")
++            throw LibimobiledeviceGatewayError(.serviceError, reason: "rsdSendPlist thất bại: mã \(err.rawValue)")
+         }
+     }
+ 
+@@ -307,7 +307,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         var outLen: Int = 0
+         let err = rppairing_service_stream_recv_plist(stream, &outXml, &outLen, timeoutMs)
+         guard err == RPPAIRING_E_SUCCESS, let outXml = outXml else {
+-            throw LibimobiledeviceGatewayError(.serviceError, reason: "rsdRecvPlist failed: code \(err.rawValue)")
++            throw LibimobiledeviceGatewayError(.serviceError, reason: "rsdRecvPlist thất bại: mã \(err.rawValue)")
+         }
+         defer { free(outXml) }
+ 
+@@ -328,7 +328,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         let opts = idevice_options(rawValue: IDEVICE_LOOKUP_USBMUX.rawValue | IDEVICE_LOOKUP_NETWORK.rawValue)
+         let err = idevice_new_with_options(&device, udid, opts)
+         guard err == IDEVICE_E_SUCCESS, let device = device else {
+-            throw LibimobiledeviceGatewayError(.connectionFailed, reason: "idevice_new_with_options failed with code \(err.rawValue)")
++            throw LibimobiledeviceGatewayError(.connectionFailed, reason: "idevice_new_with_options thất bại với mã \(err.rawValue)")
+         }
+         defer { idevice_free(device) }
+         return try body(device)
+@@ -340,7 +340,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             var client: lockdownd_client_t? = nil
+             let err = lockdownd_client_new_with_handshake(device, &client, nil)
+             guard err == LOCKDOWN_E_SUCCESS, let client = client else {
+-                throw LibimobiledeviceGatewayError(.connectionFailed, reason: "lockdownd_client_new_with_handshake failed with code \(err.rawValue)")
++                throw LibimobiledeviceGatewayError(.connectionFailed, reason: "lockdownd_client_new_with_handshake thất bại với mã \(err.rawValue)")
+             }
+             defer { lockdownd_client_free(client) }
+             return try body(device, client)
+@@ -358,14 +358,14 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             var serviceDescriptor: lockdownd_service_descriptor_t? = nil
+             let sErr = lockdownd_start_service(lockdown, service.rawValue, &serviceDescriptor)
+             guard sErr == LOCKDOWN_E_SUCCESS, let serviceDescriptor = serviceDescriptor else {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "Failed to start lockdown service '\(service.rawValue)': code \(sErr.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "Không khởi động được lockdown service '\(service.rawValue)': code \(sErr.rawValue)")
+             }
+             defer { lockdownd_service_descriptor_free(serviceDescriptor) }
+ 
+             var client: Client? = nil
+             let cErr = create(device, serviceDescriptor, &client)
+             guard cErr.rawValue == 0, let client = client else {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "Failed to create client for '\(service.rawValue)': code \(cErr.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "Không tạo được client for '\(service.rawValue)': code \(cErr.rawValue)")
+             }
+             defer { _ = cleanup(client) }
+             return try body(client)
+@@ -386,13 +386,13 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                 rppairing_identity_from_plist(cStr, pairingFileContent.utf8.count, &identity)
+             }
+             guard err == RPPAIRING_E_SUCCESS else {
+-                throw LibimobiledeviceGatewayError(.invalidPairingFile, reason: "rppairing_identity_from_plist failed with code \(err.rawValue)")
++                throw LibimobiledeviceGatewayError(.invalidPairingFile, reason: "rppairing_identity_from_plist thất bại với mã \(err.rawValue)")
+             }
+             self.rpIdentity = identity
+         } else if let lockdown = pairingFile as? LockdownPairingFile {
+             let udid = lockdown.udid
+             guard !udid.isEmpty else {
+-                throw LibimobiledeviceGatewayError(.invalidPairingFile, reason: "Missing UDID in pairing file")
++                throw LibimobiledeviceGatewayError(.invalidPairingFile, reason: "Thiếu UDID trong tệp ghép nối")
+             }
+             self.cachedUDID = udid
+         }
+@@ -417,7 +417,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         if let cached = cachedUDID, !cached.isEmpty {
+             return cached
+         }
+-        throw LibimobiledeviceGatewayError(.serviceError, reason: "UniqueDeviceID not found on device")
++        throw LibimobiledeviceGatewayError(.serviceError, reason: "Không tìm thấy UniqueDeviceID trên thiết bị")
+     }
+ 
+     func syncGetLockdownValue(key: String) throws -> String {
+@@ -428,7 +428,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                 debugLog("[LibimobiledeviceGateway] syncGetLockdownValue(\(key)) response: \(resp)")
+                 guard let val = resp["Value"] as? String else {
+                     debugLog("[LibimobiledeviceGateway] syncGetLockdownValue(\(key)) Value missing or invalid: \(resp)")
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "Lockdown value for key '\(key)' is missing or invalid")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "Giá trị lockdown cho khóa '\(key)' bị thiếu hoặc không hợp lệ")
+                 }
+                 return val
+             }
+@@ -439,7 +439,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             let err = lockdownd_get_value(client, nil, key, &valNode)
+             guard err == LOCKDOWN_E_SUCCESS, let valNode = valNode else {
+                 debugLog("[LibimobiledeviceGateway] syncGetLockdownValue(\(key)) lockdownd_get_value failed with code \(err.rawValue)")
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "Failed to get lockdown value for key '\(key)': code \(err.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "Không lấy được lockdown value for key '\(key)': code \(err.rawValue)")
+             }
+             defer { plist_free(valNode) }
+ 
+@@ -447,7 +447,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             plist_get_string_val(valNode, &valPtr)
+             guard let valPtr = valPtr else {
+                 debugLog("[LibimobiledeviceGateway] syncGetLockdownValue(\(key)) plist string pointer is nil")
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "Lockdown value for key '\(key)' could not be decoded as string")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "Không giải mã được giá trị lockdown cho khóa '\(key)' thành chuỗi")
+             }
+             let val = String(cString: valPtr)
+             free(valPtr)
+@@ -494,13 +494,13 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                     if let ptr = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) {
+                         let err = rppairing_service_stream_send_raw(stream, ptr, image.count)
+                         if err != RPPAIRING_E_SUCCESS {
+-                            throw LibimobiledeviceGatewayError(.serviceError, reason: "Streaming DDI image failed: code \(err.rawValue)")
++                            throw LibimobiledeviceGatewayError(.serviceError, reason: "Streaming DDI image thất bại: mã \(err.rawValue)")
+                         }
+                     }
+                 }
+                 let resp2 = try rsdRecvPlist(stream)
+                 if (resp2["Status"] as? String) != "Complete" {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "Image upload did not complete: \(resp2)")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "Tải ảnh đĩa lên chưa hoàn tất: \(resp2)")
+                 }
+                 try rsdSendPlist(stream, dict: [
+                     "Command": "MountImage",
+@@ -537,7 +537,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                     plist_free(resultPlist)
+                 }
+                 if res != MOBILE_IMAGE_MOUNTER_E_SUCCESS {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "mobile_image_mounter_mount_image failed with code \(res.rawValue)")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "mobile_image_mounter_mount_image thất bại với mã \(res.rawValue)")
+                 }
+             }
+         }
+@@ -550,7 +550,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                 try rsdSendPlist(stream, dict: ["Command": "ReceiveBytes", "ImageSize": image.count, "ImageType": "Personalized"])
+                 let resp1 = try rsdRecvPlist(stream)
+                 if (resp1["Status"] as? String) != "ReceiveBytesAck" {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "ReceiveBytes not acknowledged by device: \(resp1)")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "Thiết bị không xác nhận ReceiveBytes: \(resp1)")
+                 }
+ 
+                 debugLog("[LibimobiledeviceGateway] Streaming DDI image bytes...")
+@@ -558,14 +558,14 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                     if let ptr = rawBuf.baseAddress?.assumingMemoryBound(to: UInt8.self) {
+                         let err = rppairing_service_stream_send_raw(stream, ptr, image.count)
+                         if err != RPPAIRING_E_SUCCESS {
+-                            throw LibimobiledeviceGatewayError(.serviceError, reason: "Streaming DDI image failed: code \(err.rawValue)")
++                            throw LibimobiledeviceGatewayError(.serviceError, reason: "Streaming DDI image thất bại: mã \(err.rawValue)")
+                         }
+                     }
+                 }
+ 
+                 let resp2 = try rsdRecvPlist(stream)
+                 if (resp2["Status"] as? String) != "Complete" {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "Image upload did not complete: \(resp2)")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "Tải ảnh đĩa lên chưa hoàn tất: \(resp2)")
+                 }
+ 
+                 debugLog("[LibimobiledeviceGateway] Mounting Personalized DDI...")
+@@ -625,7 +625,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             plist_free(resultPlist)
+         }
+         if res != MOBILE_IMAGE_MOUNTER_E_SUCCESS {
+-            throw LibimobiledeviceGatewayError(.serviceError, reason: "mobile_image_mounter_mount_image_with_options failed with code \(res.rawValue)")
++            throw LibimobiledeviceGatewayError(.serviceError, reason: "mobile_image_mounter_mount_image_with_options thất bại với mã \(res.rawValue)")
+         }
+     }
+ 
+@@ -636,7 +636,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                 try rsdSendPlist(stream, dict: ["MessageType": "Install", "Profile": profile])
+                 let resp = try rsdRecvPlist(stream)
+                 if let status = resp["Status"] as? Int, status != 0 {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "misagent install failed with status: \(status)")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "misagent install thất bại với trạng thái: \(status)")
+                 }
+                 debugLog("[LibimobiledeviceGateway] Provisioning profile installed successfully via RSD!")
+             }
+@@ -650,14 +650,14 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         ) { misagent in
+             try profile.withUnsafeBytes { profBuf in
+                 guard let profPtr = profBuf.baseAddress?.assumingMemoryBound(to: CChar.self) else {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "Invalid profile buffer")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "Bộ đệm hồ sơ không hợp lệ")
+                 }
+                 let plistProfile = plist_new_data(profPtr, UInt64(profile.count))
+                 defer { if let p = plistProfile { plist_free(p) } }
+ 
+                 let res = misagent_install(misagent, plistProfile)
+                 if res != MISAGENT_E_SUCCESS {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "misagent_install failed with code \(res.rawValue)")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "misagent_install thất bại với mã \(res.rawValue)")
+                 }
+             }
+         }
+@@ -669,7 +669,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                 try rsdSendPlist(stream, dict: ["MessageType": "Remove", "ProfileID": id])
+                 let resp = try rsdRecvPlist(stream)
+                 if let status = resp["Status"] as? Int, status != 0 {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "misagent remove failed with status: \(status)")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "misagent remove thất bại với trạng thái: \(status)")
+                 }
+             }
+             return
+@@ -682,7 +682,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         ) { misagent in
+             let res = misagent_remove(misagent, id)
+             if res != MISAGENT_E_SUCCESS {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "misagent_remove failed with code \(res.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "misagent_remove thất bại với mã \(res.rawValue)")
+             }
+         }
+     }
+@@ -714,7 +714,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             var profilesPlist: plist_t? = nil
+             let res = misagent_copy_all(misagent, &profilesPlist)
+             if res != MISAGENT_E_SUCCESS {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "misagent_copy_all failed with code \(res.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "misagent_copy_all thất bại với mã \(res.rawValue)")
+             }
+             defer { if let p = profilesPlist { plist_free(p) } }
+ 
+@@ -749,7 +749,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         ) { instproxy in
+             let res = instproxy_uninstall(instproxy, bundleId, nil, nil, nil)
+             if res != INSTPROXY_E_SUCCESS {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "instproxy_uninstall failed with code \(res.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "instproxy_uninstall thất bại với mã \(res.rawValue)")
+             }
+         }
+     }
+@@ -781,7 +781,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             if let ptr = raw.baseAddress?.assumingMemoryBound(to: UInt8.self) {
+                 let err = rppairing_service_stream_send_raw(stream, ptr, fullPacket.count)
+                 if err != RPPAIRING_E_SUCCESS {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC send packet failed: code \(err.rawValue)")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC send packet thất bại: mã \(err.rawValue)")
+                 }
+             }
+         }
+@@ -794,7 +794,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         var hdrBuf = [UInt8](repeating: 0, count: 40)
+         let hdrErr = rppairing_service_stream_recv_exact(stream, &hdrBuf, 40, timeoutMs)
+         guard hdrErr == RPPAIRING_E_SUCCESS else {
+-            throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC recv header failed: code \(hdrErr.rawValue)")
++            throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC recv header thất bại: mã \(hdrErr.rawValue)")
+         }
+ 
+         let entireLen = hdrBuf.withUnsafeBytes { $0.load(fromByteOffset: 8, as: UInt64.self) }.littleEndian
+@@ -807,7 +807,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             var buf = [UInt8](repeating: 0, count: headerPayloadSize)
+             let err = rppairing_service_stream_recv_exact(stream, &buf, headerPayloadSize, timeoutMs)
+             guard err == RPPAIRING_E_SUCCESS else {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC recv header payload failed: code \(err.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC recv header payload thất bại: mã \(err.rawValue)")
+             }
+             headerPayload = Data(buf)
+         }
+@@ -818,7 +818,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             var buf = [UInt8](repeating: 0, count: payloadSize)
+             let err = rppairing_service_stream_recv_exact(stream, &buf, payloadSize, timeoutMs)
+             guard err == RPPAIRING_E_SUCCESS else {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC recv payload failed: code \(err.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC recv payload thất bại: mã \(err.rawValue)")
+             }
+             payload = Data(buf)
+         }
+@@ -841,7 +841,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         try rsdAfcSendPacket(stream, opcode: 13 /* FileOpen */, headerPayload: openPayload, packetNum: &packetNum)
+         let resp = try rsdAfcRecvResponse(stream)
+         guard resp.headerPayload.count >= 8 else {
+-            throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC FileOpen response invalid for \(path)")
++            throw LibimobiledeviceGatewayError(.serviceError, reason: "Phản hồi FileOpen AFC không hợp lệ cho \(path)")
+         }
+         let fd = resp.headerPayload.withUnsafeBytes { $0.load(as: UInt64.self) }.littleEndian
+         guard fd != 0 else {
+@@ -884,7 +884,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                     if writeResp.opcode == 1 /* Status */ && writeResp.headerPayload.count >= 8 {
+                         let status = writeResp.headerPayload.withUnsafeBytes { $0.load(as: UInt64.self) }.littleEndian
+                         if status != 0 {
+-                            throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC Write failed with status \(status)")
++                            throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC Write thất bại với trạng thái \(status)")
+                         }
+                     }
+                     offset = end
+@@ -906,7 +906,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             var handle: UInt64 = 0
+             let openRes = afc_file_open(afc, remotePath, AFC_FOPEN_RW, &handle)
+             guard openRes == AFC_E_SUCCESS, handle != 0 else {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_open failed with code \(openRes.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_open thất bại với mã \(openRes.rawValue)")
+             }
+             defer { _ = afc_file_close(afc, handle) }
+ 
+@@ -917,7 +917,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                 var bytesWritten: UInt32 = 0
+                 let writeRes = afc_file_write(afc, handle, baseAddr, UInt32(ipaBytes.count), &bytesWritten)
+                 if writeRes != AFC_E_SUCCESS {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_write failed with code \(writeRes.rawValue)")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_write thất bại với mã \(writeRes.rawValue)")
+                 }
+             }
+         }
+@@ -961,7 +961,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             let remotePath = "PublicStaging/\(bundleId).ipa"
+             let res = instproxy_install(instproxy, remotePath, nil, nil, nil)
+             if res != INSTPROXY_E_SUCCESS {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "instproxy_install failed with code \(res.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "instproxy_install thất bại với mã \(res.rawValue)")
+             }
+         }
+     }
+@@ -986,7 +986,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                     includingPropertiesForKeys: [.isDirectoryKey],
+                     options: []
+                 ) else {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "Failed to enumerate \(appURL.path)")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "Không liệt kê được \(appURL.path)")
+                 }
+ 
+                 for case let fileURL as URL in enumerator {
+@@ -1015,7 +1015,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                             if writeResp.opcode == 1 && writeResp.headerPayload.count >= 8 {
+                                 let status = writeResp.headerPayload.withUnsafeBytes { $0.load(as: UInt64.self) }.littleEndian
+                                 if status != 0 {
+-                                    throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC Write failed with status \(status) for \(remoteItemPath)")
++                                    throw LibimobiledeviceGatewayError(.serviceError, reason: "AFC Write thất bại với trạng thái \(status) for \(remoteItemPath)")
+                                 }
+                             }
+                             offset = end
+@@ -1042,7 +1042,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                 includingPropertiesForKeys: [.isDirectoryKey],
+                 options: []
+             ) else {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "Failed to enumerate \(appURL.path)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "Không liệt kê được \(appURL.path)")
+             }
+ 
+             for case let fileURL as URL in enumerator {
+@@ -1058,7 +1058,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                     var handle: UInt64 = 0
+                     let openRes = afc_file_open(afc, remoteItemPath, AFC_FOPEN_RW, &handle)
+                     guard openRes == AFC_E_SUCCESS, handle != 0 else {
+-                        throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_open failed for \(remoteItemPath) with code \(openRes.rawValue)")
++                        throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_open thất bại cho \(remoteItemPath) với mã \(openRes.rawValue)")
+                     }
+                     defer { _ = afc_file_close(afc, handle) }
+ 
+@@ -1066,12 +1066,12 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                     if !data.isEmpty {
+                         try data.withUnsafeBytes { rawBuf in
+                             guard let baseAddr = rawBuf.baseAddress?.assumingMemoryBound(to: CChar.self) else {
+-                                throw LibimobiledeviceGatewayError(.serviceError, reason: "Invalid file buffer")
++                                throw LibimobiledeviceGatewayError(.serviceError, reason: "Bộ đệm tệp không hợp lệ")
+                             }
+                             var bytesWritten: UInt32 = 0
+                             let writeRes = afc_file_write(afc, handle, baseAddr, UInt32(data.count), &bytesWritten)
+                             if writeRes != AFC_E_SUCCESS {
+-                                throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_write failed for \(remoteItemPath) with code \(writeRes.rawValue)")
++                                throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_write thất bại cho \(remoteItemPath) với mã \(writeRes.rawValue)")
+                             }
+                         }
+                     }
+@@ -1122,7 +1122,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+ 
+             let res = instproxy_install(instproxy, remotePath, clientOptions, nil, nil)
+             if res != INSTPROXY_E_SUCCESS {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "instproxy_install failed with code \(res.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "instproxy_install thất bại với mã \(res.rawValue)")
+             }
+         }
+     }
+@@ -1146,7 +1146,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+         ) { ha in
+             let res = house_arrest_send_command(ha, "VendContainer", identifier)
+             if res != HOUSE_ARREST_E_SUCCESS {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "house_arrest_send_command failed with code \(res.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "house_arrest_send_command thất bại với mã \(res.rawValue)")
+             }
+             var resultDict: plist_t? = nil
+             let gRes = house_arrest_get_result(ha, &resultDict)
+@@ -1154,7 +1154,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                 plist_free(resultDict)
+             }
+             if gRes != HOUSE_ARREST_E_SUCCESS {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "house_arrest_get_result failed with code \(gRes.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "house_arrest_get_result thất bại với mã \(gRes.rawValue)")
+             }
+         }
+     }
+@@ -1176,14 +1176,14 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             }
+         }
+         guard newErr == DEBUGSERVER_E_SUCCESS, let cmd = command else {
+-            throw LibimobiledeviceGatewayError(.serviceError, reason: "debugserver_command_new failed with code \(newErr.rawValue)")
++            throw LibimobiledeviceGatewayError(.serviceError, reason: "debugserver_command_new thất bại với mã \(newErr.rawValue)")
+         }
+         defer { debugserver_command_free(cmd) }
+ 
+         var response: UnsafeMutablePointer<CChar>? = nil
+         let sendErr = debugserver_client_send_command(client, cmd, &response, nil)
+         guard sendErr == DEBUGSERVER_E_SUCCESS else {
+-            throw LibimobiledeviceGatewayError(.serviceError, reason: "debugserver_client_send_command failed with code \(sendErr.rawValue)")
++            throw LibimobiledeviceGatewayError(.serviceError, reason: "debugserver_client_send_command thất bại với mã \(sendErr.rawValue)")
+         }
+         if let response = response {
+             let respStr = String(cString: response)
+@@ -1214,7 +1214,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             ) else {
+                 throw LibimobiledeviceGatewayError(
+                     .serviceError,
+-                    reason: "App '\(appId)' is not running. Please open the app and keep it in the background, then enable JIT."
++                    reason: "Ứng dụng '\(appId)' không đang chạy. Hãy mở ứng dụng, giữ nó ở nền, rồi bật JIT."
+                 )
+             }
+             if pid > 0 {
+@@ -1275,7 +1275,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+ 
+             let sRes = heartbeat_send(hb, plist)
+             if sRes != HEARTBEAT_E_SUCCESS {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "heartbeat_send failed with code \(sRes.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "heartbeat_send thất bại với mã \(sRes.rawValue)")
+             }
+ 
+             var respPlist: plist_t? = nil
+@@ -1290,7 +1290,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                 }
+             }
+             if rRes != HEARTBEAT_E_SUCCESS {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "heartbeat_receive_with_timeout failed with code \(rRes.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "heartbeat_receive_with_timeout thất bại với mã \(rRes.rawValue)")
+             }
+             newInterval = interval
+         }
+@@ -1305,7 +1305,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             var dirList: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>? = nil
+             let res = afc_read_directory(afc, path, &dirList)
+             if res != AFC_E_SUCCESS {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_read_directory failed with code \(res.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_read_directory thất bại với mã \(res.rawValue)")
+             }
+             defer {
+                 if let dirList = dirList {
+@@ -1334,7 +1334,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             var handle: UInt64 = 0
+             let openRes = afc_file_open(afc, path, AFC_FOPEN_RDONLY, &handle)
+             guard openRes == AFC_E_SUCCESS, handle != 0 else {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_open failed with code \(openRes.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_open thất bại với mã \(openRes.rawValue)")
+             }
+             defer { _ = afc_file_close(afc, handle) }
+ 
+@@ -1349,7 +1349,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+                     return afc_file_read(afc, handle, ptr, chunkSize, &bytesRead)
+                 }
+                 if readRes != AFC_E_SUCCESS {
+-                    throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_read failed with code \(readRes.rawValue)")
++                    throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_file_read thất bại với mã \(readRes.rawValue)")
+                 }
+                 if bytesRead == 0 { break }
+                 buffer.append(temp, count: Int(bytesRead))
+@@ -1367,7 +1367,7 @@ public final class LibimobiledeviceGateway: BaseDeviceGateway, DeviceGatewayAPI,
+             var infoList: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>? = nil
+             let res = afc_get_file_info(afc, path, &infoList)
+             if res != AFC_E_SUCCESS {
+-                throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_get_file_info failed with code \(res.rawValue)")
++                throw LibimobiledeviceGatewayError(.serviceError, reason: "afc_get_file_info thất bại với mã \(res.rawValue)")
+             }
+             defer {
+                 if let infoList = infoList {
+@@ -1510,7 +1510,7 @@ extension LibimobiledeviceGateway {
+         onReady: @escaping @Sendable (String, UInt16, [String: String]) -> Void,
+         onPin: @escaping @Sendable (String) -> Void
+     ) async throws -> PairedDeviceRecord {
+-        throw LibimobiledeviceGatewayError(.unsupportedOperation, reason: "startWirelessPair (RemotePairing is not supported on pure Lockdown gateway)")
++        throw LibimobiledeviceGatewayError(.unsupportedOperation, reason: "startWirelessPair (Ghép nối từ xa không được hỗ trợ trên cổng Lockdown thuần)")
+     }
+ 
+     public func triggerWirelessPair(
+@@ -1522,7 +1522,7 @@ extension LibimobiledeviceGateway {
+         resolveFileName: (@Sendable (String, String) -> String)?,
+         onRequestPin: @escaping @Sendable (@escaping @Sendable (String) -> Void) -> Void
+     ) async throws -> PairedDeviceRecord {
+-        throw LibimobiledeviceGatewayError(.unsupportedOperation, reason: "triggerWirelessPair (RemotePairing is not supported on pure Lockdown gateway)")
++        throw LibimobiledeviceGatewayError(.unsupportedOperation, reason: "triggerWirelessPair (Ghép nối từ xa không được hỗ trợ trên cổng Lockdown thuần)")
+     }
+ 
+     public func afcListDirectory(bundleId: String, path: String) async throws -> [String] {
+diff --git a/Sources/EMProxyImpl.swift b/Sources/EMProxyImpl.swift
+index 920e576..154ca46 100644
+--- a/Sources/EMProxyImpl.swift
++++ b/Sources/EMProxyImpl.swift
+@@ -27,23 +27,23 @@ public enum EMProxyError: Error, LocalizedError, CustomStringConvertible, Equata
+     public var description: String {
+         switch self {
+         case .invalidBindAddressPointer:
+-            return "Invalid bind address pointer"
++            return "Con trỏ địa chỉ liên kết không hợp lệ"
+         case .invalidUTF8String:
+-            return "Failed to convert bind address to UTF-8"
++            return "Không chuyển được địa chỉ liên kết sang UTF-8"
+         case .invalidSocketAddress(let addr):
+-            return "Invalid IPv4 socket address format: \(addr)"
++            return "Định dạng địa chỉ socket IPv4 không hợp lệ: \(addr)"
+         case .socketBindFailed:
+-            return "Failed to bind to UDP socket address"
++            return "Không liên kết được tới địa chỉ socket UDP"
+         case .cryptoInitFailed:
+-            return "Failed to initialize EMProxy crypto keys"
++            return "Không khởi tạo được khóa mã hóa EMProxy"
+         case .serverNotRunning:
+-            return "EMProxy server is not running"
++            return "Máy chủ EMProxy không đang chạy"
+         case .stopSignalFailed:
+-            return "Failed to send stop signal to EMProxy server"
++            return "Không gửi được tín hiệu dừng tới máy chủ EMProxy"
+         case .threadJoinFailed:
+-            return "Failed to join EMProxy loopback thread"
++            return "Không kết nối được luồng loopback EMProxy"
+         case .handshakeClientNotConfigured:
+-            return "EMProxy WireGuard VPN handshake client not configured"
++            return "Máy khách bắt tay VPN WireGuard của EMProxy chưa được cấu hình"
+         case .unknownError(let code):
+             return "EMProxy error code: \(code)"
+         }
 diff --git a/Sources/MinimuxerApi.swift b/Sources/MinimuxerApi.swift
-index 419b667..a45d481 100644
+index 419b667..e505e24 100644
 --- a/Sources/MinimuxerApi.swift
 +++ b/Sources/MinimuxerApi.swift
 @@ -27,6 +27,7 @@ public enum ProfileDumpMode: Sendable {
@@ -73,12 +1576,147 @@ index 419b667..a45d481 100644
      // invalid state
      case notConfigured
  }
+@@ -315,14 +316,14 @@ public enum LocalInterfaceType: String, Hashable, Sendable, CaseIterable, Compar
+     case vpnIpsec       = "VPN (IPSec)"
+     case wifi           = "Wi-Fi"
+     case usbLinkLocal   = "USB / Link-Local"
+-    case ethernet       = "Ethernet / Adapter"
+-    case cellular       = "Cellular"
++    case ethernet       = "Ethernet / Bộ chuyển đổi"
++    case cellular       = "Di động"
+     case airdrop        = "AirDrop (AWDL)"
+-    case lowLatencyWLAN = "Low-Latency WLAN"
+-    case hotspotBridge  = "Personal Hotspot / Bridge"
+-    case loopback       = "Loopback"
+-    case packetCapture  = "Packet Capture"
+-    case other          = "Other"
++    case lowLatencyWLAN = "WLAN độ trễ thấp"
++    case hotspotBridge  = "Điểm truy cập cá nhân / Cầu nối"
++    case loopback       = "Loopback (nội bộ)"
++    case packetCapture  = "Bắt gói tin"
++    case other          = "Khác"
+ 
+     private static let priorityOrder: [LocalInterfaceType] = [
+         .wifi,
+diff --git a/Sources/MinimuxerError.swift b/Sources/MinimuxerError.swift
+index 7ad62e6..d4266f8 100644
+--- a/Sources/MinimuxerError.swift
++++ b/Sources/MinimuxerError.swift
+@@ -74,52 +74,52 @@ public enum MinimuxerError: Error, Equatable, CustomStringConvertible, Localized
+ 
+     public var description: String {
+         switch self {
+-        case .noDevice(let r): return "NoDevice: \(r)"
+-        case .noConnection(let r): return "NoConnection: \(r)"
+-        case .notReachable(let r): return "NotReachable: \(r)"
+-        case .noVPN(let r): return "NoVPN: \(r)"
+-        case .notStarted(let r): return "NotStarted: \(r)"
+-        case .pairingNotLoaded(let r): return "PairingNotLoaded: \(r)"
+-        case .restartAlreadyInProgressError(let r): return "RestartAlreadyInProgressError: \(r)"
+-        case .invalidVPN(let r): return "InvalidVPN: \(r)"
+-        case .invalidPairing(let proto, let reason): return "InvalidPairing(protocol: \(proto), reason: \(reason))"
+-        case .muxerNotListening(let r): return "MuxerNotListening: \(r)"
+-        case .createDebug(let r): return "CreateDebug: \(r)"
+-        case .createInstproxy(let r): return "CreateInstproxy: \(r)"
+-        case .createLockdown(let r): return "CreateLockdown: \(r)"
+-        case .createCoreDevice(let r): return "CreateCoreDevice: \(r)"
+-        case .createSoftwareTunnel(let r): return "CreateSoftwareTunnel: \(r)"
+-        case .createRemoteServer(let r): return "CreateRemoteServer: \(r)"
+-        case .createProcessControl(let r): return "CreateProcessControl: \(r)"
+-        case .getLockdownValue(let r): return "GetLockdownValue: \(r)"
+-        case .fetchUDID(let r): return "FetchUDID: \(r)"
+-        case .connect(let r): return "Connect: \(r)"
+-        case .close(let r): return "Close: \(r)"
+-        case .xpcHandshake(let r): return "XpcHandshake: \(r)"
+-        case .noService(let r): return "NoService: \(r)"
+-        case .invalidProductVersion(let r): return "InvalidProductVersion: \(r)"
+-        case .lookupApps(let r): return "LookupApps: \(r)"
+-        case .findApp(let r): return "FindApp: \(r)"
+-        case .bundlePath(let r): return "BundlePath: \(r)"
+-        case .maxPacket(let r): return "MaxPacket: \(r)"
+-        case .workingDirectory(let r): return "WorkingDirectory: \(r)"
++        case .noDevice(let r): return "Không có thiết bị: \(r)"
++        case .noConnection(let r): return "Không có kết nối: \(r)"
++        case .notReachable(let r): return "Không truy cập được: \(r)"
++        case .noVPN(let r): return "Không có VPN: \(r)"
++        case .notStarted(let r): return "Chưa khởi động: \(r)"
++        case .pairingNotLoaded(let r): return "Chưa tải ghép nối: \(r)"
++        case .restartAlreadyInProgressError(let r): return "Đang khởi động lại: \(r)"
++        case .invalidVPN(let r): return "VPN không hợp lệ: \(r)"
++        case .invalidPairing(let proto, let reason): return "Ghép nối không hợp lệ (giao thức: \(proto), lý do: \(reason))"
++        case .muxerNotListening(let r): return "Muxer không lắng nghe: \(r)"
++        case .createDebug(let r): return "Tạo gỡ lỗi: \(r)"
++        case .createInstproxy(let r): return "Tạo instproxy: \(r)"
++        case .createLockdown(let r): return "Tạo lockdown: \(r)"
++        case .createCoreDevice(let r): return "Tạo CoreDevice: \(r)"
++        case .createSoftwareTunnel(let r): return "Tạo đường hầm phần mềm: \(r)"
++        case .createRemoteServer(let r): return "Tạo máy chủ từ xa: \(r)"
++        case .createProcessControl(let r): return "Tạo điều khiển tiến trình: \(r)"
++        case .getLockdownValue(let r): return "Lấy giá trị lockdown: \(r)"
++        case .fetchUDID(let r): return "Lấy UDID: \(r)"
++        case .connect(let r): return "Kết nối: \(r)"
++        case .close(let r): return "Đóng: \(r)"
++        case .xpcHandshake(let r): return "Bắt tay XPC: \(r)"
++        case .noService(let r): return "Không có dịch vụ: \(r)"
++        case .invalidProductVersion(let r): return "Phiên bản sản phẩm không hợp lệ: \(r)"
++        case .lookupApps(let r): return "Tra cứu ứng dụng: \(r)"
++        case .findApp(let r): return "Tìm ứng dụng: \(r)"
++        case .bundlePath(let r): return "Đường dẫn gói: \(r)"
++        case .maxPacket(let r): return "Gói tin tối đa: \(r)"
++        case .workingDirectory(let r): return "Thư mục làm việc: \(r)"
+         case .argv(let r): return "Argv: \(r)"
+-        case .launchSuccess(let r): return "LaunchSuccess: \(r)"
+-        case .detach(let r): return "Detach: \(r)"
+-        case .attach(let r): return "Attach: \(r)"
+-        case .createAfc(let r): return "CreateAfc: \(r)"
+-        case .rwAfc(let r): return "RwAfc: \(r)"
+-        case .installApp(let msg): return "InstallApp(\(msg))"
+-        case .uninstallApp(let r): return "UninstallApp: \(r)"
+-        case .createMisagent(let r): return "CreateMisagent: \(r)"
+-        case .profileInstall(let r): return "ProfileInstall: \(r)"
+-        case .profileRemove(let r): return "ProfileRemove: \(r)"
+-        case .createFolder(let r): return "CreateFolder: \(r)"
+-        case .downloadImage(let r): return "DownloadImage: \(r)"
+-        case .imageLookup(let r): return "ImageLookup: \(r)"
+-        case .imageRead(let r): return "ImageRead: \(r)"
+-        case .mount(let proto, let reason): return "Mount(protocol: \(proto), reason: \(reason))"
+-        case .connectionModeNotConfigured(let r): return "ConnectionModeNotConfigured: \(r)"
++        case .launchSuccess(let r): return "Mở ứng dụng: \(r)"
++        case .detach(let r): return "Tách gỡ lỗi: \(r)"
++        case .attach(let r): return "Gắn gỡ lỗi: \(r)"
++        case .createAfc(let r): return "Tạo AFC: \(r)"
++        case .rwAfc(let r): return "Đọc/ghi AFC: \(r)"
++        case .installApp(let msg): return "Cài ứng dụng: \(msg)"
++        case .uninstallApp(let r): return "Gỡ ứng dụng: \(r)"
++        case .createMisagent(let r): return "Tạo misagent: \(r)"
++        case .profileInstall(let r): return "Cài hồ sơ: \(r)"
++        case .profileRemove(let r): return "Xóa hồ sơ: \(r)"
++        case .createFolder(let r): return "Tạo thư mục: \(r)"
++        case .downloadImage(let r): return "Tải ảnh đĩa: \(r)"
++        case .imageLookup(let r): return "Tra cứu ảnh đĩa: \(r)"
++        case .imageRead(let r): return "Đọc ảnh đĩa: \(r)"
++        case .mount(let proto, let reason): return "Gắn kết (giao thức: \(proto), lý do: \(reason))"
++        case .connectionModeNotConfigured(let r): return "Chưa cấu hình chế độ kết nối: \(r)"
+         }
+     }
+ 
 diff --git a/Sources/MinimuxerImpl.swift b/Sources/MinimuxerImpl.swift
-index 4c05971..56c9613 100644
+index 4c05971..f4b6510 100644
 --- a/Sources/MinimuxerImpl.swift
 +++ b/Sources/MinimuxerImpl.swift
-@@ -114,8 +114,13 @@ final internal class MinimuxerImpl: MinimuxerAPI {
-             return .failure(.notStarted("Minimuxer has not been started"))
+@@ -105,29 +105,34 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+     func isReady(withNetworkCheck: Bool, withDDIMountCheck: Bool) async -> Result<Bool, MinimuxerError> {
+         if !isPairingFileLoaded {
+             debugLog("[minimuxer] minimuxer not ready: pairing file not loaded")
+-            return .failure(.pairingNotLoaded("No valid pairing file has been loaded"))
++            return .failure(.pairingNotLoaded("Chưa tải tệp ghép nối hợp lệ nào"))
+         }
+ 
+         let currentStatus = await state.with { $0.status }
+         if currentStatus != .started {
+             debugLog("[minimuxer] minimuxer not ready: minimuxer has not been started")
+-            return .failure(.notStarted("Minimuxer has not been started"))
++            return .failure(.notStarted("Minimuxer chưa được khởi động"))
          }
  
 -        // check connection status first
@@ -93,8 +1731,11 @@ index 4c05971..56c9613 100644
              self.network.isWifiSatisfied   /* ||
              self.network.isWiredSatisfied     ||
              self.network.isUsbSatisfied       ||
-@@ -125,9 +130,9 @@ final internal class MinimuxerImpl: MinimuxerAPI {
-             return .failure(.noConnection("No wifi interface satisfied"))
+             self.network.isBridgeSatisfied */
+         ){
+             debugLog("[minimuxer] minimuxer not ready: no network connection")
+-            return .failure(.noConnection("No wifi interface satisfied"))
++            return .failure(.noConnection("Không có giao diện Wi-Fi khả dụng"))
          }
  
 -        // check connection mode
@@ -106,7 +1747,22 @@ index 4c05971..56c9613 100644
  
          switch connectionMode {
              case .notConfigured:
-@@ -150,6 +155,14 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+@@ -137,26 +142,34 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+                 let uTunPresent = net.isUTunAvailable
+                 if !uTunPresent {
+                     debugLog("[minimuxer] minimuxer not ready: no utun interface found")
+-                    return .failure(.noVPN("No utun interface detected — LocalDevVPN is not connected"))
++                    return .failure(.noVPN("Không phát hiện giao diện utun — LocalDevVPN chưa kết nối"))
+                 }
+ 
+                 // check iKEv2 too if in lockdown mode and ios >= 26.4
+                 if self.gateway.pairingFileType != .rppairing && !net.isIKEv2IPSecAvailable {
+                     if #available(iOS 26.4, *) {
+                         debugLog("[minimuxer] minimuxer not ready: no ipsec interface (required for lockdown on iOS 26.4+)")
+-                        return .failure(.invalidVPN("utun is present but no ipsec/IKEv2 interface found — LocalDevVPN may not support the lockdown protocol on iOS 26.4+"))
++                        return .failure(.invalidVPN("Có utun nhưng không tìm thấy giao diện ipsec/IKEv2 — LocalDevVPN có thể không hỗ trợ giao thức lockdown trên iOS 26.4+"))
+                     }
+                 }
  
              case .remoteServer:
                  break
@@ -121,10 +1777,24 @@ index 4c05971..56c9613 100644
          }
  
          // check if pairing file is loaded
-@@ -171,12 +184,15 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+         let pairingType = pairingFileType
+         if pairingType == .unknown {
+             debugLog("[minimuxer] minimuxer not ready: no valid pairing file loaded")
+-            return .failure(.pairingNotLoaded("No valid pairing file has been loaded in Minimuxer"))
++            return .failure(.pairingNotLoaded("Chưa tải tệp ghép nối hợp lệ nào vào Minimuxer"))
+         }
+ 
+         // then check if device is ready
+@@ -167,24 +180,29 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+             switch connectionMode {
+                 case .localVPN:
+                     debugLog("[minimuxer] minimuxer not ready: tunnel peer IP not available despite tunnel iface being present")
+-                    return .failure(.noDevice("VPN tunnel iface is up but tunnel peer IP is not yet reachable — VPN may not be routing device traffic correctly. Cause: \(error.localizedDescription)"))
++                    return .failure(.noDevice("Giao diện đường hầm VPN đã bật nhưng chưa truy cập được IP đầu bên kia — VPN có thể chưa định tuyến lưu lượng thiết bị đúng. Nguyên nhân: \(error.localizedDescription)"))
                  case .remoteServer:
                      debugLog("[minimuxer] minimuxer not ready: remote endpoint IP is not configured or reachable")
-                     return .failure(.noDevice("Remote endpoint IP is not configured or reachable. Cause: \(error.localizedDescription)"))
+-                    return .failure(.noDevice("Remote endpoint IP is not configured or reachable. Cause: \(error.localizedDescription)"))
++                    return .failure(.noDevice("IP điểm cuối từ xa chưa được cấu hình hoặc không truy cập được. Nguyên nhân: \(error.localizedDescription)"))
 +                case .directLocal:
 +                    debugLog("[minimuxer] minimuxer not ready: no hotspot/Wi-Fi interface for direct mode")
 +                    return .failure(.noDevice("Chưa thấy Điểm truy cập cá nhân hoặc Wi-Fi. Hãy bật Điểm truy cập cá nhân trên dữ liệu di động (sim phải hỗ trợ) hoặc bật Wi-Fi, tắt LocalDevVPN rồi thử lại. Nếu không được, tắt công tắc Kết nối trực tiếp không VPN để quay về VPN."))
@@ -138,24 +1808,55 @@ index 4c05971..56c9613 100644
          if !peerReachable {
              switch connectionMode {
                  case .localVPN:
-@@ -185,6 +201,8 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+                     debugLog("[minimuxer] minimuxer not ready: failed to connect to tunnel peer IP")
+-                    return .failure(.invalidVPN("VPN tunnel iface is up and tunnel peer IP \(deviceIp) is known, but TCP port poll failed — device may be unreachable on this interface"))
++                    return .failure(.invalidVPN("Giao diện đường hầm VPN đã bật và biết IP đầu bên kia \(deviceIp), nhưng kiểm tra cổng TCP thất bại — thiết bị có thể không truy cập được trên giao diện này"))
                  case .remoteServer:
                      debugLog("[minimuxer] minimuxer not ready: failed to connect to remote endpoint IP \(deviceIp)")
-                     return .failure(.notReachable("Remote endpoint \(deviceIp) is configured, but TCP port poll failed — target device is unreachable"))
+-                    return .failure(.notReachable("Remote endpoint \(deviceIp) is configured, but TCP port poll failed — target device is unreachable"))
++                    return .failure(.notReachable("Điểm cuối từ xa \(deviceIp) đã cấu hình, nhưng kiểm tra cổng TCP thất bại — không truy cập được thiết bị đích"))
 +                case .directLocal:
 +                    return .failure(.notReachable("Không kết nối trực tiếp được tới thiết bị. Hãy kiểm tra Điểm truy cập cá nhân hoặc Wi-Fi, hoặc tắt công tắc Kết nối trực tiếp không VPN để quay về VPN."))
                  case .notConfigured:
                      return .failure(connectionNotConfiguredError())
              }
-@@ -255,7 +273,7 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+@@ -204,7 +222,7 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+         )
+ 
+         if self.gateway.requiresUsbmuxd && !self.proxyServer.isListening {
+-            return .failure(.muxerNotListening("Usbmuxd fake server is not listening"))
++            return .failure(.muxerNotListening("Máy chủ giả usbmuxd không đang lắng nghe"))
+         }
+ 
+         if withDDIMountCheck {
+@@ -255,9 +273,9 @@ final internal class MinimuxerImpl: MinimuxerAPI {
      }
      
      private func connectionNotConfiguredError() -> MinimuxerError{
 -        let modes: [DeviceConnectionMode] = [.localVPN, .remoteServer]
 +        let modes: [DeviceConnectionMode] = [.localVPN, .remoteServer, .directLocal]
          debugLog("[minimuxer] minimuxer not ready: connection mode not configured. Supported modes: \(modes)")
-         return MinimuxerError.connectionModeNotConfigured("Connection mode not configured. Supported modes: \(modes)")
+-        return MinimuxerError.connectionModeNotConfigured("Connection mode not configured. Supported modes: \(modes)")
++        return MinimuxerError.connectionModeNotConfigured("Chế độ kết nối chưa được cấu hình. Các chế độ được hỗ trợ: \(modes)")
      }
+     
+     
+@@ -265,13 +283,13 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+         guard self.gateway.requiresUsbmuxd else { return }
+         guard let pairingDict = self.gateway.pairingDataDict else {
+             debugLog("[minimuxer] ERROR: Pairing DICT missing...ignoring restart MuxerServer")
+-            throw MinimuxerError.pairingNotLoaded("Pairing dictionary is missing in gateway")
++            throw MinimuxerError.pairingNotLoaded("Thiếu từ điển ghép nối trong cổng kết nối")
+         }
+         verboseLog("[minimuxer] loaded pairing file keys: \(pairingDict.keys)")
+ 
+         guard let deviceUDID = pairingDict["UDID"] as? String else {
+             debugLog("[minimuxer] ERROR: Pairing file missing UDID")
+-            throw MinimuxerError.invalidPairing(protocol: activeProtocol, reason: "Pairing file is missing UDID value")
++            throw MinimuxerError.invalidPairing(protocol: activeProtocol, reason: "Tệp ghép nối thiếu giá trị UDID")
+         }
+ 
+         // restart muxer
 @@ -328,6 +346,7 @@ final internal class MinimuxerImpl: MinimuxerAPI {
          if self.gateway.requiresUsbmuxd {
              await self.proxyServer.stop()
@@ -164,6 +1865,136 @@ index 4c05971..56c9613 100644
          try await runWithChecks("while stopping gateway", catchAll: MinimuxerError.close) {
              try await self.gateway.stop()
          }
+@@ -341,7 +360,7 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+         let (mountPath, preferred) = await state.with { ($0.lastDocsPath, $0.preferredProtocol) }
+         guard let mountPath else {
+             let activeProtocol = self.gateway.pairingFileType
+-            throw MinimuxerError.mount(protocol: activeProtocol, reason: "start() should be invoked before requesting \(op). cause: lastDocsPath is nil")
++            throw MinimuxerError.mount(protocol: activeProtocol, reason: "Cần gọi start() trước khi yêu cầu \(op). Nguyên nhân: lastDocsPath rỗng (nil)")
+         }
+         try await stop()
+         try await start(pairingFile: pairingFile, mountPath: mountPath, preferred: preferred)
+@@ -354,7 +373,7 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+               let pairingFile = String(data: pairingData, encoding: .utf8) else
+         {
+             debugLog("[minimuxer] restart: no existing pairing file — cannot restart")
+-            throw MinimuxerError.invalidPairing(protocol: activeProtocol, reason: "No existing pairing file found in gateway during restart")
++            throw MinimuxerError.invalidPairing(protocol: activeProtocol, reason: "Không tìm thấy tệp ghép nối hiện có trong cổng kết nối khi khởi động lại")
+         }
+         try await restartWith(pairingFile: pairingFile, op: "restart")
+         await self.network.refreshEndpoint()
+@@ -377,7 +396,7 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+         guard let mountPath = await state.lastDocsPath else
+         {
+             let activeProtocol = self.gateway.pairingFileType
+-            throw MinimuxerError.mount(protocol: activeProtocol, reason: "DDI mount path not set")
++            throw MinimuxerError.mount(protocol: activeProtocol, reason: "Chưa đặt đường dẫn gắn kết DDI")
+         }
+         verboseLog("[minimuxer] DDI not mounted, mounting now before launching debug session...")
+         try await self.mountDDI(docsPath: mountPath)
+@@ -413,37 +432,37 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+     }
+ 
+     func fetchUDID() async throws(MinimuxerError) -> String {
+-        try await runWithChecks("while fetching device UDID", catchAll: MinimuxerError.fetchUDID) {
++        try await runWithChecks("khi lấy UDID thiết bị", catchAll: MinimuxerError.fetchUDID) {
+             try await self.gateway.fetchUDID()
+         }
+     }
+ 
+     func sendIpaAfc(bundleId: String, ipaBytes: Data) async throws(MinimuxerError) {
+-        try await runWithChecks("while sending IPA via AFC", catchAll: MinimuxerError.rwAfc) {
++        try await runWithChecks("khi gửi IPA qua AFC", catchAll: MinimuxerError.rwAfc) {
+             try await self.gateway.sendIpaAfc(bundleId: bundleId, ipaBytes: ipaBytes)
+         }
+     }
+ 
+     func sendAppBundleAfc(bundleId: String, appURL: URL) async throws(MinimuxerError) {
+-        try await runWithChecks("while sending App Bundle via AFC", catchAll: MinimuxerError.rwAfc) {
++        try await runWithChecks("khi gửi gói ứng dụng qua AFC", catchAll: MinimuxerError.rwAfc) {
+             try await self.gateway.sendAppBundleAfc(bundleId: bundleId, appURL: appURL)
+         }
+     }
+ 
+     func installIpa(bundleId: String) async throws(MinimuxerError) {
+-        try await runWithChecks("while installing IPA", catchAll: MinimuxerError.installApp) {
++        try await runWithChecks("khi cài IPA", catchAll: MinimuxerError.installApp) {
+             try await self.gateway.installIpa(bundleId: bundleId)
+         }
+     }
+ 
+     func installAppBundle(bundleId: String, appName: String) async throws(MinimuxerError) {
+-        try await runWithChecks("while installing App Bundle", catchAll: MinimuxerError.installApp) {
++        try await runWithChecks("khi cài gói ứng dụng", catchAll: MinimuxerError.installApp) {
+             try await self.gateway.installAppBundle(bundleId: bundleId, appName: appName)
+         }
+     }
+ 
+     func removeApp(bundleId: String) async throws(MinimuxerError) {
+-        try await runWithChecks("while removing App", catchAll: MinimuxerError.uninstallApp) {
++        try await runWithChecks("khi xóa ứng dụng", catchAll: MinimuxerError.uninstallApp) {
+             try await self.gateway.removeApp(bundleId: bundleId)
+         }
+     }
+@@ -455,7 +474,7 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+     }
+ 
+     func debugApp(appId: String) async throws(MinimuxerError) {
+-        try await runWithChecks("while debugging App", catchAll: MinimuxerError.createDebug) {
++        try await runWithChecks("khi gỡ lỗi ứng dụng", catchAll: MinimuxerError.createDebug) {
+             try await self.ensureDDIMounted()
+             try await self.gateway.debugApp(appId: appId)
+         }
+@@ -469,13 +488,13 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+     }
+ 
+     func installProvisioningProfile(profile: Data) async throws(MinimuxerError) {
+-        try await runWithChecks("while installing profile", catchAll: MinimuxerError.profileInstall) {
++        try await runWithChecks("khi cài hồ sơ", catchAll: MinimuxerError.profileInstall) {
+             try await self.gateway.installProvisioningProfile(profile: profile)
+         }
+     }
+ 
+     func removeProvisioningProfile(id: String) async throws(MinimuxerError) {
+-        try await runWithChecks("while removing profile", catchAll: MinimuxerError.profileRemove) {
++        try await runWithChecks("khi xóa hồ sơ", catchAll: MinimuxerError.profileRemove) {
+             try await self.gateway.removeProvisioningProfile(id: id)
+         }
+     }
+@@ -511,13 +530,13 @@ final internal class MinimuxerImpl: MinimuxerAPI {
+     }
+ 
+     func afcReadFile(bundleId: String, path: String) async throws(MinimuxerError) -> Data {
+-        try await runWithChecks("while reading AFC file", catchAll: MinimuxerError.rwAfc) {
++        try await runWithChecks("khi đọc tệp AFC", catchAll: MinimuxerError.rwAfc) {
+             try await self.gateway.afcReadFile(bundleId: bundleId, path: path)
+         }
+     }
+ 
+     func afcGetFileInfo(bundleId: String, path: String) async throws(MinimuxerError) -> (isDirectory: Bool, fileSize: Int64) {
+-        try await runWithChecks("while getting AFC file info", catchAll: MinimuxerError.createAfc) {
++        try await runWithChecks("khi lấy thông tin tệp AFC", catchAll: MinimuxerError.createAfc) {
+             try await self.gateway.afcGetFileInfo(bundleId: bundleId, path: path)
+         }
+     }
+diff --git a/Sources/MinimuxerInternalError.swift b/Sources/MinimuxerInternalError.swift
+index 701f00f..8c981d7 100644
+--- a/Sources/MinimuxerInternalError.swift
++++ b/Sources/MinimuxerInternalError.swift
+@@ -15,9 +15,9 @@ internal enum MinimuxerInternalError: Error, LocalizedError {
+ 
+     var errorDescription: String? {
+         switch self {
+-        case .deviceEndpointNotInitialized: return "DeviceEndpointNotInitialized"
+-        case .networkIfaceNotRefreshed: return "NetworkIfaceNotRefreshed"
+-        case .pairingFailed(let msg): return "PairingFailed(\(msg))"
++        case .deviceEndpointNotInitialized: return "Điểm cuối thiết bị chưa khởi tạo"
++        case .networkIfaceNotRefreshed: return "Giao diện mạng chưa làm mới"
++        case .pairingFailed(let msg): return "Ghép nối thất bại: \(msg)"
+         }
+     }
+ }
+\ No newline at end of file
 diff --git a/Sources/Services/DeviceConnectionManager.swift b/Sources/Services/DeviceConnectionManager.swift
 index 01b6e27..4e4b009 100644
 --- a/Sources/Services/DeviceConnectionManager.swift
@@ -712,6 +2543,46 @@ index 690665a..d1c2de0 100644
                  logIfNeeded("device IP not reachable, waiting...", isVerbose: true)
                  lastBeatSuccessful = false
                  try? await Task.sleep(nanoseconds: sleepNs)
+diff --git a/Sources/Services/Mounter.swift b/Sources/Services/Mounter.swift
+index e0c524f..0bfdbca 100644
+--- a/Sources/Services/Mounter.swift
++++ b/Sources/Services/Mounter.swift
+@@ -36,7 +36,7 @@ final internal class Mounter {
+         // Prerequisite: device must be reachable
+         guard (try? await self.endpoint.ip()) != nil else {
+             debugLog("[minimuxer] mounter: device IP not available")
+-            throw MinimuxerError.noDevice("Reachable device IP not found")
++            throw MinimuxerError.noDevice("Không tìm thấy IP thiết bị truy cập được")
+         }
+ 
+         let isDDIMounted = try await self.gateway.isDDIMounted()
+@@ -93,7 +93,7 @@ final internal class Mounter {
+         verboseLog("[minimuxer] Downloading \(localURL.lastPathComponent)...")
+         guard let data = try? Data(contentsOf: url) else {
+             debugLog("[minimuxer] ERROR: Failed to download \(localURL.lastPathComponent)")
+-            throw MinimuxerError.downloadImage("Failed to download file from \(url.absoluteString)")
++            throw MinimuxerError.downloadImage("Không tải được tệp từ \(url.absoluteString)")
+         }
+         try data.write(to: localURL)
+         return data
+@@ -114,7 +114,7 @@ final internal class Mounter {
+                   let dmgUrl = URL(string: dmgUrlStr) else 
+             {
+                 debugLog("[minimuxer] ERROR: Unable to download DMG dictionary or find version")
+-                throw MinimuxerError.downloadImage("Failed to retrieve pre-17 versions plist or find iOS \(iosVersion) DMG URL")
++                throw MinimuxerError.downloadImage("Không lấy được plist phiên bản trước 17 hoặc không tìm thấy URL DMG iOS \(iosVersion)")
+             }
+ 
+             let zipURL = URL(fileURLWithPath: "\(dmgDocsPath)/dmg.zip")
+@@ -150,7 +150,7 @@ final internal class Mounter {
+               let sigData = try? Data(contentsOf: sigURL) else 
+         {
+             debugLog("[minimuxer] ERROR: Unable to read developer disk image or signature files")
+-            throw MinimuxerError.mount(protocol: .lockdown, reason: "Unable to read pre-17 image files at: \(dmgURL.path)")
++            throw MinimuxerError.mount(protocol: .lockdown, reason: "Không đọc được tệp ảnh trước 17 tại: \(dmgURL.path)")
+         }
+         return (dmgData, sigData)
+     }
 diff --git a/Sources/Services/NetworkObserverService.swift b/Sources/Services/NetworkObserverService.swift
 index f84590e..293a47c 100644
 --- a/Sources/Services/NetworkObserverService.swift
@@ -773,3 +2644,49 @@ index f84590e..293a47c 100644
              case .remoteServer:
                  let isReachable = await manager.isRemoteServerIpReachable
                  if let remoteIp = await manager.remoteServerIp {
+diff --git a/Sources/Services/UsbmuxdProxyServer.swift b/Sources/Services/UsbmuxdProxyServer.swift
+index db53f60..a7c7e0e 100644
+--- a/Sources/Services/UsbmuxdProxyServer.swift
++++ b/Sources/Services/UsbmuxdProxyServer.swift
+@@ -59,7 +59,7 @@ final internal class UsbmuxdProxyServer {
+         isListening = false
+ 
+         guard let port = NWEndpoint.Port(rawValue: MinimuxerConstants.usbmuxdPort) else {
+-            throw MinimuxerError.connect("Invalid usbmuxd port: \(MinimuxerConstants.usbmuxdPort)")
++            throw MinimuxerError.connect("Cổng usbmuxd không hợp lệ: \(MinimuxerConstants.usbmuxdPort)")
+         }
+         let params = NWParameters.tcp
+         params.allowLocalEndpointReuse = true
+@@ -86,7 +86,7 @@ final internal class UsbmuxdProxyServer {
+                         self.started = false
+                         if !hasResponded {
+                             hasResponded = true
+-                            continuation.resume(throwing: MinimuxerError.connect("UsbmuxdProxyServer failed to bind: \(error.localizedDescription)"))
++                            continuation.resume(throwing: MinimuxerError.connect("UsbmuxdProxyServer không liên kết được: \(error.localizedDescription)"))
+                         }
+                     case .cancelled:
+                         self.isListening = false
+@@ -214,7 +214,7 @@ final internal class UsbmuxdProxyServer {
+                     return ["DeviceList": []]
+                 }
+                 guard let udid = deviceUDID else {
+-                    throw MinimuxerError.invalidPairing(protocol: .lockdown, reason: "No device UDID available for ListDevices response")
++                    throw MinimuxerError.invalidPairing(protocol: .lockdown, reason: "Không có UDID thiết bị cho phản hồi ListDevices")
+                 }
+                 let payload: [String: Any] = [
+                     "DeviceID": 1,                                                      // non-zero ID
+@@ -235,12 +235,12 @@ final internal class UsbmuxdProxyServer {
+                 return ["BUID": buid]
+             case "ReadPairRecord":
+                 guard let pairingData = self.gateway.pairingFileData else {
+-                    throw MinimuxerError.pairingNotLoaded("No pairing file data available for ReadPairRecord")
++                    throw MinimuxerError.pairingNotLoaded("Không có dữ liệu tệp ghép nối cho ReadPairRecord")
+                 }
+                 return ["PairRecordData": pairingData]
+             default:
+                 debugLog("[minimuxer] WARN: unknown message type: \(messageType)")
+-                throw MinimuxerError.connect("Unsupported usbmuxd message type: \(messageType)")
++                throw MinimuxerError.connect("Loại tin nhắn usbmuxd không được hỗ trợ: \(messageType)")
+         }
+     }
+ 
