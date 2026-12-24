@@ -1,5 +1,5 @@
 diff --git a/AltStore/App IDs/AppIDsViewController.swift b/AltStore/App IDs/AppIDsViewController.swift
-index 0b981591..5e2f7429 100644
+index 0b98159..5e2f742 100644
 --- a/AltStore/App IDs/AppIDsViewController.swift	
 +++ b/AltStore/App IDs/AppIDsViewController.swift	
 @@ -301,9 +301,9 @@ extension AppIDsViewController: UICollectionViewDelegateFlowLayout
@@ -27,7 +27,7 @@ index 0b981591..5e2f7429 100644
              }
              
 diff --git a/AltStore/Core/Extensions/UserDefaults+AltStore.swift b/AltStore/Core/Extensions/UserDefaults+AltStore.swift
-index 421b345a..fae61008 100644
+index 421b345..fae6100 100644
 --- a/AltStore/Core/Extensions/UserDefaults+AltStore.swift
 +++ b/AltStore/Core/Extensions/UserDefaults+AltStore.swift
 @@ -495,6 +495,11 @@ public extension UserDefaults
@@ -51,7 +51,7 @@ index 421b345a..fae61008 100644
              #keyPath(UserDefaults.isAutoRetryRemotePairingPortEnabled): true,
              #keyPath(UserDefaults.enableEMPforWireguard): false,
 diff --git a/AltStore/Core/Model/AppPermission.swift b/AltStore/Core/Model/AppPermission.swift
-index fdbd4722..a7a7052a 100644
+index fdbd472..a7a7052 100644
 --- a/AltStore/Core/Model/AppPermission.swift
 +++ b/AltStore/Core/Model/AppPermission.swift
 @@ -124,7 +124,7 @@ internal struct AppPermissions: Decodable
@@ -73,7 +73,7 @@ index fdbd4722..a7a7052a 100644
                  }
                  
 diff --git a/AltStore/Core/Model/DatabaseManager/PersistentContainer.swift b/AltStore/Core/Model/DatabaseManager/PersistentContainer.swift
-index c905fc4d..44e9f73f 100644
+index c905fc4..44e9f73 100644
 --- a/AltStore/Core/Model/DatabaseManager/PersistentContainer.swift
 +++ b/AltStore/Core/Model/DatabaseManager/PersistentContainer.swift
 @@ -210,7 +210,7 @@ open class PersistentContainer: NSPersistentContainer, @unchecked Sendable {
@@ -86,7 +86,7 @@ index c905fc4d..44e9f73f 100644
          
          let sourceMetadata = try NSPersistentStoreCoordinator.metadataForPersistentStore(ofType: description.type, at: url, options: description.options)
 diff --git a/AltStore/Core/Model/InstalledApp.swift b/AltStore/Core/Model/InstalledApp.swift
-index ccb7133c..3d4b0d77 100644
+index ccb7133..3d4b0d7 100644
 --- a/AltStore/Core/Model/InstalledApp.swift
 +++ b/AltStore/Core/Model/InstalledApp.swift
 @@ -269,7 +269,7 @@ public class InstalledApp: BaseEntity, InstalledAppProtocol
@@ -99,7 +99,7 @@ index ccb7133c..3d4b0d77 100644
          self.expirationDate = expirationDate
          #endif
 diff --git a/AltStore/Core/Model/InstalledExtension.swift b/AltStore/Core/Model/InstalledExtension.swift
-index a9f1bb27..16c09fc6 100644
+index a9f1bb2..16c09fc 100644
 --- a/AltStore/Core/Model/InstalledExtension.swift
 +++ b/AltStore/Core/Model/InstalledExtension.swift
 @@ -46,7 +46,7 @@ public class InstalledExtension: BaseEntity, InstalledAppProtocol
@@ -112,7 +112,7 @@ index a9f1bb27..16c09fc6 100644
          self.expirationDate = expirationDate
          #endif
 diff --git a/AltStore/Core/Model/StoreApp.swift b/AltStore/Core/Model/StoreApp.swift
-index d042f841..539aa717 100644
+index d042f84..539aa71 100644
 --- a/AltStore/Core/Model/StoreApp.swift
 +++ b/AltStore/Core/Model/StoreApp.swift
 @@ -487,7 +487,7 @@ public class StoreApp: BaseEntity, Decodable
@@ -134,7 +134,7 @@ index d042f841..539aa717 100644
          app.screenshotURLs = []
          app.sourceIdentifier = placeholderSourceID
 diff --git a/AltStore/Info.plist b/AltStore/Info.plist
-index 868efe81..8ecab498 100644
+index 868efe8..8ecab49 100644
 --- a/AltStore/Info.plist
 +++ b/AltStore/Info.plist
 @@ -164,7 +164,7 @@
@@ -159,7 +159,7 @@ index 868efe81..8ecab498 100644
  	<true/>
  	<key>UILaunchStoryboardName</key>
 diff --git a/AltStore/Intents/App Intents/AppShortcuts.swift b/AltStore/Intents/App Intents/AppShortcuts.swift
-index 351ca4dc..89b5aa10 100644
+index 351ca4d..89b5aa1 100644
 --- a/AltStore/Intents/App Intents/AppShortcuts.swift	
 +++ b/AltStore/Intents/App Intents/AppShortcuts.swift	
 @@ -18,6 +18,8 @@ public struct ShortcutsProvider: AppShortcutsProvider
@@ -183,7 +183,7 @@ index 351ca4dc..89b5aa10 100644
      }
      
 diff --git a/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift b/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift
-index c76871df..e4c66d1f 100644
+index c76871d..e4c66d1 100644
 --- a/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift	
 +++ b/AltStore/Intents/App Intents/RefreshAllAppsIntent.swift	
 @@ -35,8 +35,8 @@ class IntentError: NSError, CustomLocalizedStringResourceConvertible, @unchecked
@@ -207,7 +207,7 @@ index c76871df..e4c66d1f 100644
      static var parameterSummary: some ParameterSummary {
          Summary("Gia hạn tất cả ứng dụng")
 diff --git a/AltStore/Intents/App Intents/RefreshAllAppsWidgetIntent.swift b/AltStore/Intents/App Intents/RefreshAllAppsWidgetIntent.swift
-index 0d52952a..3527b88e 100644
+index 0d52952..3527b88 100644
 --- a/AltStore/Intents/App Intents/RefreshAllAppsWidgetIntent.swift	
 +++ b/AltStore/Intents/App Intents/RefreshAllAppsWidgetIntent.swift	
 @@ -11,7 +11,7 @@ import AppIntents
@@ -220,7 +220,7 @@ index 0d52952a..3527b88e 100644
      
      #if !WIDGET_EXTENSION
 diff --git a/AltStore/Managing Apps/AppManager.swift b/AltStore/Managing Apps/AppManager.swift
-index cf80612b..258f6329 100644
+index cf80612..258f632 100644
 --- a/AltStore/Managing Apps/AppManager.swift	
 +++ b/AltStore/Managing Apps/AppManager.swift	
 @@ -501,11 +501,11 @@ final class AppManager: ObservableObject, @unchecked Sendable
@@ -256,7 +256,7 @@ index cf80612b..258f6329 100644
          }
          let pipelineHandler = self.makePipelineHandler(presentingViewController: presentingViewController)
 diff --git a/AltStore/My Apps/MyAppsViewController.swift b/AltStore/My Apps/MyAppsViewController.swift
-index 1b5ed3bb..caa406e4 100644
+index 1b5ed3b..caa406e 100644
 --- a/AltStore/My Apps/MyAppsViewController.swift	
 +++ b/AltStore/My Apps/MyAppsViewController.swift	
 @@ -1559,7 +1559,7 @@ private extension MyAppsViewController
@@ -269,7 +269,7 @@ index 1b5ed3bb..caa406e4 100644
              }
              DispatchQueue.main.async {
 diff --git a/AltStore/Permissions/AppPermissionProtocol.swift b/AltStore/Permissions/AppPermissionProtocol.swift
-index 7597ac4c..49bc5a34 100644
+index 7597ac4..49bc5a3 100644
 --- a/AltStore/Permissions/AppPermissionProtocol.swift
 +++ b/AltStore/Permissions/AppPermissionProtocol.swift
 @@ -20,7 +20,7 @@ extension AppPermission: AppPermissionProtocol {}
@@ -282,7 +282,7 @@ index 7597ac4c..49bc5a34 100644
      subscript<T>(dynamicMember dynamicMember: KeyPath<any ALTAppPermission, T>) -> T
      {
 diff --git a/AltStore/Permissions/ReviewPermissionsViewController.swift b/AltStore/Permissions/ReviewPermissionsViewController.swift
-index 24c12906..f8826f6f 100644
+index 24c1290..f8826f6 100644
 --- a/AltStore/Permissions/ReviewPermissionsViewController.swift
 +++ b/AltStore/Permissions/ReviewPermissionsViewController.swift
 @@ -194,8 +194,8 @@ extension ReviewPermissionsViewController
@@ -297,7 +297,7 @@ index 24c12906..f8826f6f 100644
                  }
                  
 diff --git a/AltStore/Settings/AnisetteServerList.swift b/AltStore/Settings/AnisetteServerList.swift
-index 16d13031..10c40a6d 100644
+index 16d1303..10c40a6 100644
 --- a/AltStore/Settings/AnisetteServerList.swift
 +++ b/AltStore/Settings/AnisetteServerList.swift
 @@ -99,7 +99,7 @@ final class AnisetteViewModel: ObservableObject {
@@ -393,7 +393,7 @@ index 16d13031..10c40a6d 100644
          }
          #endif
 diff --git a/AltWidget/Intents/SelectAppIntent.swift b/AltWidget/Intents/SelectAppIntent.swift
-index 0c4af819..5bca6525 100644
+index 0c4af81..5bca652 100644
 --- a/AltWidget/Intents/SelectAppIntent.swift
 +++ b/AltWidget/Intents/SelectAppIntent.swift
 @@ -15,7 +15,7 @@ import WidgetKit
@@ -417,7 +417,7 @@ index 0c4af819..5bca6525 100644
      @Parameter(title: "Ứng dụng")
      var app: InstalledAppEntity?
 diff --git a/AltWidget/Intents/WidgetUpdateIntent.swift b/AltWidget/Intents/WidgetUpdateIntent.swift
-index 5d1a05b4..0b70e4ba 100644
+index 5d1a05b..0b70e4b 100644
 --- a/AltWidget/Intents/WidgetUpdateIntent.swift
 +++ b/AltWidget/Intents/WidgetUpdateIntent.swift
 @@ -12,7 +12,7 @@ import AppIntents
@@ -430,7 +430,7 @@ index 5d1a05b4..0b70e4ba 100644
      
      @Parameter(title: "ID", description: "Cung cấp ID dạng số để định danh tiện ích", default: 1)
 diff --git a/AltWidget/Widgets/ActiveAppsWidget.swift b/AltWidget/Widgets/ActiveAppsWidget.swift
-index 99bc7105..03f74b0f 100644
+index 99bc710..03f74b0 100644
 --- a/AltWidget/Widgets/ActiveAppsWidget.swift
 +++ b/AltWidget/Widgets/ActiveAppsWidget.swift
 @@ -52,7 +52,7 @@ struct ActiveAppsWidget: Widget
@@ -452,7 +452,7 @@ index 99bc7105..03f74b0f 100644
          }
      }
 diff --git a/AltWidget/Widgets/AppDetailWidget.swift b/AltWidget/Widgets/AppDetailWidget.swift
-index c0693f25..a784eb4d 100644
+index c0693f2..a784eb4 100644
 --- a/AltWidget/Widgets/AppDetailWidget.swift
 +++ b/AltWidget/Widgets/AppDetailWidget.swift
 @@ -32,7 +32,7 @@ struct AppDetailWidget: Widget
@@ -474,7 +474,7 @@ index c0693f25..a784eb4d 100644
          }
      }
 diff --git a/SideBackup/ConsoleLog.swift b/SideBackup/ConsoleLog.swift
-index eabee75e..5189ff91 100644
+index eabee75..5189ff9 100644
 --- a/SideBackup/ConsoleLog.swift
 +++ b/SideBackup/ConsoleLog.swift
 @@ -15,11 +15,11 @@ enum SideBackupError: LocalizedError {
@@ -494,7 +494,7 @@ index eabee75e..5189ff91 100644
      }
  }
 diff --git a/SideBackup/ContentView.swift b/SideBackup/ContentView.swift
-index db5d0f04..322b74f6 100644
+index db5d0f0..322b74f 100644
 --- a/SideBackup/ContentView.swift
 +++ b/SideBackup/ContentView.swift
 @@ -35,7 +35,7 @@ struct ContentView: View {
@@ -507,7 +507,7 @@ index db5d0f04..322b74f6 100644
                          .foregroundColor(Color("Text"))
                          .multilineTextAlignment(.center)
 diff --git a/SideStore/Core/Anisette/AnisetteConfigManager.swift b/SideStore/Core/Anisette/AnisetteConfigManager.swift
-index 29520330..9559e82e 100644
+index 2952033..9559e82 100644
 --- a/SideStore/Core/Anisette/AnisetteConfigManager.swift
 +++ b/SideStore/Core/Anisette/AnisetteConfigManager.swift
 @@ -218,7 +218,7 @@ public actor AnisetteConfigManager {
@@ -520,7 +520,7 @@ index 29520330..9559e82e 100644
              
              config = AnisetteConfig(
 diff --git a/SideStore/Core/Anisette/AnisetteServersManager.swift b/SideStore/Core/Anisette/AnisetteServersManager.swift
-index 5b51259c..fe7d5dec 100644
+index 5b51259..fe7d5de 100644
 --- a/SideStore/Core/Anisette/AnisetteServersManager.swift
 +++ b/SideStore/Core/Anisette/AnisetteServersManager.swift
 @@ -166,7 +166,7 @@ public actor AnisetteServersManager {
@@ -560,7 +560,7 @@ index 5b51259c..fe7d5dec 100644
  
          return aniServers
 diff --git a/SideStore/Core/BackgroundServices/BackgroundService.swift b/SideStore/Core/BackgroundServices/BackgroundService.swift
-index 9dae8c7b..e2e1e4f6 100644
+index 9dae8c7..e2e1e4f 100644
 --- a/SideStore/Core/BackgroundServices/BackgroundService.swift
 +++ b/SideStore/Core/BackgroundServices/BackgroundService.swift
 @@ -29,16 +29,16 @@ public enum BackgroundServiceMode: String, CaseIterable, Sendable {
@@ -584,7 +584,7 @@ index 9dae8c7b..e2e1e4f6 100644
      }
  }
 diff --git a/SideStore/Core/Bonjour/BonjourDiscoveryManager.swift b/SideStore/Core/Bonjour/BonjourDiscoveryManager.swift
-index a88db900..ccde9cbc 100644
+index a88db90..ccde9cb 100644
 --- a/SideStore/Core/Bonjour/BonjourDiscoveryManager.swift
 +++ b/SideStore/Core/Bonjour/BonjourDiscoveryManager.swift
 @@ -442,7 +442,7 @@ final class BonjourDiscoveryManager: NSObject, ObservableObject, NetServiceDeleg
@@ -615,7 +615,7 @@ index a88db900..ccde9cbc 100644
          }
      }
 diff --git a/SideStore/Core/Bonjour/BonjourDiscoveryTypes.swift b/SideStore/Core/Bonjour/BonjourDiscoveryTypes.swift
-index e22918d2..f6f6025a 100644
+index e22918d..f6f6025 100644
 --- a/SideStore/Core/Bonjour/BonjourDiscoveryTypes.swift
 +++ b/SideStore/Core/Bonjour/BonjourDiscoveryTypes.swift
 @@ -80,74 +80,74 @@ public let commonServiceTypesToBrowse: [String] = [
@@ -754,7 +754,7 @@ index e22918d2..f6f6025a 100644
  
  public extension String {
 diff --git a/SideStore/Core/Certificates/CertificateASN1Parser.swift b/SideStore/Core/Certificates/CertificateASN1Parser.swift
-index cabb2272..b65e861d 100644
+index cabb227..b65e861 100644
 --- a/SideStore/Core/Certificates/CertificateASN1Parser.swift
 +++ b/SideStore/Core/Certificates/CertificateASN1Parser.swift
 @@ -121,7 +121,7 @@ public func getBriefInfo(for data: Data?) -> CertificateBriefInfo? {
@@ -776,7 +776,7 @@ index cabb2272..b65e861d 100644
      case "85.4.7": return "Locality"
      case "85.4.8": return "State"
 diff --git a/SideStore/Core/Certificates/OCSPValidator.swift b/SideStore/Core/Certificates/OCSPValidator.swift
-index 168636b4..c24a5407 100644
+index 168636b..c24a540 100644
 --- a/SideStore/Core/Certificates/OCSPValidator.swift
 +++ b/SideStore/Core/Certificates/OCSPValidator.swift
 @@ -20,15 +20,15 @@ public enum OCSPValidationError: Error, LocalizedError {
@@ -854,7 +854,7 @@ index 168636b4..c24a5407 100644
          let responseStatus = bytes[offset+2]
          if responseStatus != 0 {
 diff --git a/SideStore/Core/DeviceApi/MinimuxerWrapper.swift b/SideStore/Core/DeviceApi/MinimuxerWrapper.swift
-index 9dfb2c5d..5915ac59 100644
+index 9dfb2c5..5915ac5 100644
 --- a/SideStore/Core/DeviceApi/MinimuxerWrapper.swift
 +++ b/SideStore/Core/DeviceApi/MinimuxerWrapper.swift
 @@ -172,7 +172,7 @@ func bindConnectionConfig() async {
@@ -907,7 +907,7 @@ index 9dfb2c5d..5915ac59 100644
      }
      
 diff --git a/SideStore/Core/Operations/Errors/OperationError.swift b/SideStore/Core/Operations/Errors/OperationError.swift
-index daba2b25..19678d78 100644
+index daba2b2..19678d7 100644
 --- a/SideStore/Core/Operations/Errors/OperationError.swift
 +++ b/SideStore/Core/Operations/Errors/OperationError.swift
 @@ -49,72 +49,72 @@ public enum OperationError: LocalizedError, CustomNSError, Sendable, Equatable {
@@ -1016,7 +1016,7 @@ index daba2b25..19678d78 100644
      }
  
 diff --git a/SideStore/Core/Operations/OperationContexts.swift b/SideStore/Core/Operations/OperationContexts.swift
-index 50e29ea3..3a4f2380 100644
+index 50e29ea..9cde122 100644
 --- a/SideStore/Core/Operations/OperationContexts.swift
 +++ b/SideStore/Core/Operations/OperationContexts.swift
 @@ -97,13 +97,13 @@ class OperationContext: WeightedOperationContext
@@ -1035,8 +1035,16 @@ index 50e29ea3..3a4f2380 100644
          }
          
          let remaining: Int
+@@ -217,6 +217,7 @@ class PipelineOperationContext: OperationContext
+ struct PendingProfileBatch {
+     let bundleID: String
+     let profiles: [Data]
++    let profileDates: [String: (creation: Date, expiration: Date)]
+     let app: InstalledApp?
+     let certStatus: CertificateStatus?
+ }
 diff --git a/SideStore/Core/Operations/PipelineExecutor.swift b/SideStore/Core/Operations/PipelineExecutor.swift
-index 44c710ef..f11d249d 100644
+index 44c710e..f11d249 100644
 --- a/SideStore/Core/Operations/PipelineExecutor.swift
 +++ b/SideStore/Core/Operations/PipelineExecutor.swift
 @@ -45,7 +45,7 @@ final class PipelineExecutor: @unchecked Sendable {
@@ -1049,7 +1057,7 @@ index 44c710ef..f11d249d 100644
          return resultApp
      }
 diff --git a/SideStore/Core/Operations/PipelineOperations/CacheSigningCertOperation.swift b/SideStore/Core/Operations/PipelineOperations/CacheSigningCertOperation.swift
-index 4b9ce597..5846e27e 100644
+index 4b9ce59..5846e27 100644
 --- a/SideStore/Core/Operations/PipelineOperations/CacheSigningCertOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/CacheSigningCertOperation.swift
 @@ -33,7 +33,7 @@ final class CacheSigningCertOperation: BasePipelineOperation<InstallAppOperation
@@ -1062,7 +1070,7 @@ index 4b9ce597..5846e27e 100644
          
          guard let certData = cert.data else {
 diff --git a/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift b/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift
-index 8900e4cc..a02d8e7e 100644
+index 8900e4c..a02d8e7 100644
 --- a/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/ChangeAppIconOperation.swift
 @@ -36,7 +36,7 @@ final class ChangeAppIconOperation: BasePipelineOperation<InstallAppOperationCon
@@ -1084,7 +1092,7 @@ index 8900e4cc..a02d8e7e 100644
          
          self.setProgress(65)
 diff --git a/SideStore/Core/Operations/PipelineOperations/EmbedSigningCertOperation.swift b/SideStore/Core/Operations/PipelineOperations/EmbedSigningCertOperation.swift
-index 9ca401f2..095188ac 100644
+index 9ca401f..095188a 100644
 --- a/SideStore/Core/Operations/PipelineOperations/EmbedSigningCertOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/EmbedSigningCertOperation.swift
 @@ -22,7 +22,7 @@ final class EmbedSigningCertOperation: BasePipelineOperation<InstallAppOperation
@@ -1106,7 +1114,7 @@ index 9ca401f2..095188ac 100644
          
          let p12Password = CertificateManager.shared.getPassword(for: cert)
 diff --git a/SideStore/Core/Operations/PipelineOperations/FetchProvisioningProfilesOperation.swift b/SideStore/Core/Operations/PipelineOperations/FetchProvisioningProfilesOperation.swift
-index e0e23996..9a079a82 100644
+index e0e2399..9a079a8 100644
 --- a/SideStore/Core/Operations/PipelineOperations/FetchProvisioningProfilesOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/FetchProvisioningProfilesOperation.swift
 @@ -155,7 +155,7 @@ class FetchProvisioningProfilesOperation: BasePipelineOperation<InstallAppOperat
@@ -1137,7 +1145,7 @@ index e0e23996..9a079a82 100644
          }
          
 diff --git a/SideStore/Core/Operations/PipelineOperations/InstallAppOperation.swift b/SideStore/Core/Operations/PipelineOperations/InstallAppOperation.swift
-index 7cf7cc63..0044ce7a 100644
+index 7cf7cc6..0044ce7 100644
 --- a/SideStore/Core/Operations/PipelineOperations/InstallAppOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/InstallAppOperation.swift
 @@ -41,13 +41,13 @@ final class InstallAppOperation: BasePipelineOperation<InstallAppOperationContex
@@ -1184,10 +1192,18 @@ index 7cf7cc63..0044ce7a 100644
              
              let targetParentBundleID = context.targetBundleIdentifier
 diff --git a/SideStore/Core/Operations/PipelineOperations/RefreshAppOperation.swift b/SideStore/Core/Operations/PipelineOperations/RefreshAppOperation.swift
-index bf23bf8b..0faac689 100644
+index bf23bf8..258d387 100644
 --- a/SideStore/Core/Operations/PipelineOperations/RefreshAppOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/RefreshAppOperation.swift
-@@ -72,7 +72,7 @@ final class RefreshAppOperation: BasePipelineOperation<InstallAppOperationContex
+@@ -35,6 +35,7 @@ final class RefreshAppOperation: BasePipelineOperation<InstallAppOperationContex
+             self.context.sharedContext.addPendingProfileBatch(PendingProfileBatch(
+                 bundleID: self.context.bundleIdentifier,
+                 profiles: profiles.values.map { $0.data },
++                profileDates: profiles.mapValues { (creation: $0.creationDate, expiration: $0.expirationDate) },
+                 app: self.context.installedApp,
+                 certStatus: self.context.targetCertStatus
+             ))
+@@ -72,7 +73,7 @@ final class RefreshAppOperation: BasePipelineOperation<InstallAppOperationContex
          
          guard let mainApp = self.context.installedApp,
                let installedApp = dbContext.object(with: mainApp.objectID) as? InstalledApp else {
@@ -1197,7 +1213,7 @@ index bf23bf8b..0faac689 100644
          installedApp.update(provisioningProfile: profiles.values.first!)
          
 diff --git a/SideStore/Core/Operations/PipelineOperations/RemoveAppExtensionsOperation.swift b/SideStore/Core/Operations/PipelineOperations/RemoveAppExtensionsOperation.swift
-index 22222a9a..3592557b 100644
+index 22222a9..3592557 100644
 --- a/SideStore/Core/Operations/PipelineOperations/RemoveAppExtensionsOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/RemoveAppExtensionsOperation.swift
 @@ -21,13 +21,13 @@ public enum AppExtensionCustomization: String, CaseIterable, Identifiable, Senda
@@ -1219,7 +1235,7 @@ index 22222a9a..3592557b 100644
      }
  
 diff --git a/SideStore/Core/Operations/PipelineOperations/ResignAppOperation.swift b/SideStore/Core/Operations/PipelineOperations/ResignAppOperation.swift
-index 970338f8..f0442391 100644
+index 970338f..f044239 100644
 --- a/SideStore/Core/Operations/PipelineOperations/ResignAppOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/ResignAppOperation.swift
 @@ -119,13 +119,13 @@ final class ResignAppOperation: BasePipelineOperation<InstallAppOperationContext
@@ -1240,7 +1256,7 @@ index 970338f8..f0442391 100644
          var infoDictionary = parser.rawDictionary as [String: Any]
          
 diff --git a/SideStore/Core/Operations/PipelineOperations/StageBackupAppOperation.swift b/SideStore/Core/Operations/PipelineOperations/StageBackupAppOperation.swift
-index d6b9ea93..816996d3 100644
+index d6b9ea9..816996d 100644
 --- a/SideStore/Core/Operations/PipelineOperations/StageBackupAppOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/StageBackupAppOperation.swift
 @@ -29,7 +29,7 @@ final class StageBackupAppOperation: BasePipelineOperation<InstallAppOperationCo
@@ -1262,7 +1278,7 @@ index d6b9ea93..816996d3 100644
          debugLog("[StageBackupAppOperation] Found SideBackup.ipa at \(sidebackupFileURL.path)")
  
 diff --git a/SideStore/Core/Operations/PipelineOperations/UninstallAppOperation.swift b/SideStore/Core/Operations/PipelineOperations/UninstallAppOperation.swift
-index fc0b4afb..cefb3f4b 100644
+index fc0b4af..cefb3f4 100644
 --- a/SideStore/Core/Operations/PipelineOperations/UninstallAppOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/UninstallAppOperation.swift
 @@ -26,7 +26,7 @@ final class UninstallAppOperation: BasePipelineOperation<InstallAppOperationCont
@@ -1275,7 +1291,7 @@ index fc0b4afb..cefb3f4b 100644
          
          let resignedBundleIdentifier = await installedApp.managedObjectContext?.perform {
 diff --git a/SideStore/Core/Operations/PipelineOperations/UserCustomizationOperation.swift b/SideStore/Core/Operations/PipelineOperations/UserCustomizationOperation.swift
-index b5f6496b..2ce2108e 100644
+index b5f6496..2ce2108 100644
 --- a/SideStore/Core/Operations/PipelineOperations/UserCustomizationOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/UserCustomizationOperation.swift
 @@ -41,7 +41,7 @@ final class UserCustomizationOperation: BasePipelineOperation<InstallAppOperatio
@@ -1288,7 +1304,7 @@ index b5f6496b..2ce2108e 100644
  
              // Fetch installed apps to detect existing installations by authoritative bundle ID
 diff --git a/SideStore/Core/Operations/PipelineOperations/VerifyAppOperation.swift b/SideStore/Core/Operations/PipelineOperations/VerifyAppOperation.swift
-index 36bce0bc..c1b968a4 100644
+index 36bce0b..c1b968a 100644
 --- a/SideStore/Core/Operations/PipelineOperations/VerifyAppOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/VerifyAppOperation.swift
 @@ -79,7 +79,7 @@ final class VerifyAppOperation: BasePipelineOperation<InstallAppOperationContext
@@ -1319,7 +1335,7 @@ index 36bce0bc..c1b968a4 100644
              let installedAppURL = installedApp.fileURL
              guard let previousApp = ALTApplication(fileURL: installedAppURL) else {
 diff --git a/SideStore/Core/Operations/PipelineOperations/VerifyCertificateOperation.swift b/SideStore/Core/Operations/PipelineOperations/VerifyCertificateOperation.swift
-index 65dcd7cc..96eff50d 100644
+index 65dcd7c..96eff50 100644
 --- a/SideStore/Core/Operations/PipelineOperations/VerifyCertificateOperation.swift
 +++ b/SideStore/Core/Operations/PipelineOperations/VerifyCertificateOperation.swift
 @@ -58,10 +58,10 @@ final class VerifyCertificateOperation: BasePipelineOperation<InstallAppOperatio
@@ -1362,8 +1378,24 @@ index 65dcd7cc..96eff50d 100644
                  )
              }
              throw OperationError.certificateExpired(appName: appName)
+diff --git a/SideStore/Core/Operations/PipelineRunner.swift b/SideStore/Core/Operations/PipelineRunner.swift
+index a76344e..b4ba0af 100644
+--- a/SideStore/Core/Operations/PipelineRunner.swift
++++ b/SideStore/Core/Operations/PipelineRunner.swift
+@@ -196,7 +196,10 @@ final class PipelineRunner: Sendable
+         
+         
+         let operationsCount = operations.count
+-        let isCellularRefreshGroup = (operationsCount >= 2 && CellularRefreshManager.shared.isCellularMode)
++        // Direct connection refreshes each app through the normal path so the
++        // installed profile and its new expiration date are recorded per app.
++        // The cellular batch path is only for the legacy TurnOffData flow.
++        let isCellularRefreshGroup = (operationsCount >= 2 && CellularRefreshManager.shared.isCellularMode && !ConnectionConfig.shared.useDirectConnection)
+         group.isCellularRefreshGroup = isCellularRefreshGroup
+         debugLog("[PipelineRunner] Configured pipeline for \(operationsCount) operation(s): isCellularRefreshGroup = \(isCellularRefreshGroup) (isCellularMode = \(CellularRefreshManager.shared.isCellularMode))")
+ 
 diff --git a/SideStore/Core/Operations/StandaloneOperations/DeactivateAppOperation.swift b/SideStore/Core/Operations/StandaloneOperations/DeactivateAppOperation.swift
-index c4903088..23fc6c42 100644
+index c490308..23fc6c4 100644
 --- a/SideStore/Core/Operations/StandaloneOperations/DeactivateAppOperation.swift
 +++ b/SideStore/Core/Operations/StandaloneOperations/DeactivateAppOperation.swift
 @@ -32,7 +32,7 @@ final class DeactivateAppOperation: BasePipelineOperation<PipelineOperationConte
@@ -1385,7 +1417,7 @@ index c4903088..23fc6c42 100644
          installedApp.isActive = false
          return installedApp
 diff --git a/SideStore/Core/Operations/StandaloneOperations/DownloadAppOperation.swift b/SideStore/Core/Operations/StandaloneOperations/DownloadAppOperation.swift
-index ad6f9d1e..d286448b 100644
+index ad6f9d1..d286448 100644
 --- a/SideStore/Core/Operations/StandaloneOperations/DownloadAppOperation.swift
 +++ b/SideStore/Core/Operations/StandaloneOperations/DownloadAppOperation.swift
 @@ -129,7 +129,7 @@ final class DownloadAppOperation: BasePipelineOperation<InstallAppOperationConte
@@ -1398,7 +1430,7 @@ index ad6f9d1e..d286448b 100644
          if let appVersion = app as? AppVersion {
              // All downloads go through this path, and `app` is
 diff --git a/SideStore/Core/Operations/StandaloneOperations/EnableJITOperation.swift b/SideStore/Core/Operations/StandaloneOperations/EnableJITOperation.swift
-index 4423745a..580a0649 100644
+index 4423745..580a064 100644
 --- a/SideStore/Core/Operations/StandaloneOperations/EnableJITOperation.swift
 +++ b/SideStore/Core/Operations/StandaloneOperations/EnableJITOperation.swift
 @@ -152,7 +152,7 @@ func enableJITSideJITServer(serverURL: URL, bundleIdentifier: String, appName: S
@@ -1411,7 +1443,7 @@ index 4423745a..580a0649 100644
  
      debugLog("[EnableJITOperation] SideJITServer response: '\(dataString)'")
 diff --git a/SideStore/Core/Operations/StandaloneOperations/FetchSourceOperation.swift b/SideStore/Core/Operations/StandaloneOperations/FetchSourceOperation.swift
-index 06d019d1..7f020893 100644
+index 06d019d..7f02089 100644
 --- a/SideStore/Core/Operations/StandaloneOperations/FetchSourceOperation.swift
 +++ b/SideStore/Core/Operations/StandaloneOperations/FetchSourceOperation.swift
 @@ -100,7 +100,7 @@ final class FetchSourceOperation: BaseStandaloneOperation<StandaloneOperationCon
@@ -1445,8 +1477,62 @@ index 06d019d1..7f020893 100644
                  codingPath = context.codingPath + [key]
              case .dataCorrupted(let context):
                  debugDescription = "Data corrupted. \(context.debugDescription)"
+diff --git a/SideStore/Core/Operations/StandaloneOperations/InjectBatchProfilesOperation.swift b/SideStore/Core/Operations/StandaloneOperations/InjectBatchProfilesOperation.swift
+index 0d6bb0c..9750405 100644
+--- a/SideStore/Core/Operations/StandaloneOperations/InjectBatchProfilesOperation.swift
++++ b/SideStore/Core/Operations/StandaloneOperations/InjectBatchProfilesOperation.swift
+@@ -41,15 +41,26 @@ final class InjectBatchProfilesOperation: BaseStandaloneOperation<StandaloneOper
+         debugLog("[InjectBatchProfilesOperation] Running batch injection for \(self.batches.count) app(s)")
+ 
+         await CellularRefreshManager.shared.turnOffDataIfNeeded()
+-        for batch in self.batches {
+-            debugLog("[InjectBatchProfilesOperation] Installing \(batch.profiles.count) profile(s) for \(batch.bundleID)...")
+-            for profileData in batch.profiles {
+-                try await installProvisioningProfiles(profileData)
+-            }
++        do {
++            for batch in self.batches {
++                debugLog("[InjectBatchProfilesOperation] Installing \(batch.profiles.count) profile(s) for \(batch.bundleID)...")
++                for profileData in batch.profiles {
++                    try await installProvisioningProfiles(profileData)
++                }
+ 
+-            if let installedApp = batch.app, let dbContext = installedApp.managedObjectContext {
++                guard let installedApp = batch.app, let dbContext = installedApp.managedObjectContext,
++                      let mainDates = batch.profileDates[batch.bundleID] ?? batch.profileDates.values.max(by: { $0.expiration < $1.expiration }) else {
++                    throw OperationError.invalidParameters("Đã cài hồ sơ cấp phép nhưng không cập nhật được ngày hết hạn cho '\(batch.bundleID)'. Hãy gia hạn lại.")
++                }
+                 debugLog("[InjectBatchProfilesOperation] Updating database record for \(batch.bundleID)...")
+                 try await dbContext.perform {
++                    installedApp.refreshedDate = mainDates.creation
++                    installedApp.expirationDate = mainDates.expiration
++                    for installedExtension in installedApp.appExtensions {
++                        guard let dates = batch.profileDates[installedExtension.bundleIdentifier] else { continue }
++                        installedExtension.refreshedDate = dates.creation
++                        installedExtension.expirationDate = dates.expiration
++                    }
+                     if let certStatus = batch.certStatus {
+                         installedApp.certificateStatus = certStatus
+                     }
+@@ -57,10 +68,13 @@ final class InjectBatchProfilesOperation: BaseStandaloneOperation<StandaloneOper
+                         try dbContext.save()
+                     }
+                 }
+-            }
+ 
+-            self.onAppCompleted?(batch.bundleID)
+-            debugLog("[InjectBatchProfilesOperation] Successfully processed \(batch.bundleID)")
++                self.onAppCompleted?(batch.bundleID)
++                debugLog("[InjectBatchProfilesOperation] Successfully processed \(batch.bundleID)")
++            }
++        } catch {
++            await CellularRefreshManager.shared.turnOnDataIfNeeded()
++            throw error
+         }
+         await CellularRefreshManager.shared.turnOnDataIfNeeded()
+         debugLog("[InjectBatchProfilesOperation] Batch profile injection completed for all \(self.batches.count) app(s)")
 diff --git a/SideStore/Core/Operations/StandaloneOperations/ScheduleExpirationWarningNotificationOperation.swift b/SideStore/Core/Operations/StandaloneOperations/ScheduleExpirationWarningNotificationOperation.swift
-index 653c5b4b..6f7b91a2 100644
+index 653c5b4..6f7b91a 100644
 --- a/SideStore/Core/Operations/StandaloneOperations/ScheduleExpirationWarningNotificationOperation.swift
 +++ b/SideStore/Core/Operations/StandaloneOperations/ScheduleExpirationWarningNotificationOperation.swift
 @@ -36,9 +36,9 @@ final class ScheduleExpirationWarningNotificationOperation: BaseStandaloneOperat
@@ -1463,7 +1549,7 @@ index 653c5b4b..6f7b91a2 100644
  
          let allIdentifiers = milestones.map { "\(AppManager.expirationWarningNotificationID).\($0.id)" }
 diff --git a/SideStore/Core/Shortcuts/CellularRefreshManager.swift b/SideStore/Core/Shortcuts/CellularRefreshManager.swift
-index bbea37e2..78858d30 100644
+index bbea37e..78858d3 100644
 --- a/SideStore/Core/Shortcuts/CellularRefreshManager.swift
 +++ b/SideStore/Core/Shortcuts/CellularRefreshManager.swift
 @@ -174,6 +174,8 @@ public final class CellularRefreshManager: @unchecked Sendable {
@@ -1476,7 +1562,7 @@ index bbea37e2..78858d30 100644
          guard !didTurnOffData else { return false }
  
 diff --git a/SideStore/Core/tvOS/PairingWebUploadServer.swift b/SideStore/Core/tvOS/PairingWebUploadServer.swift
-index 10ac83a2..249f2424 100644
+index 10ac83a..249f242 100644
 --- a/SideStore/Core/tvOS/PairingWebUploadServer.swift
 +++ b/SideStore/Core/tvOS/PairingWebUploadServer.swift
 @@ -167,7 +167,7 @@ public final class PairingWebUploadServer: @unchecked Sendable {
@@ -1570,7 +1656,7 @@ index 10ac83a2..249f2424 100644
          </body>
          </html>
 diff --git a/SideStore/Core/tvOS/TVWebFileTransferManager.swift b/SideStore/Core/tvOS/TVWebFileTransferManager.swift
-index fcf7d259..62a917d0 100644
+index fcf7d25..62a917d 100644
 --- a/SideStore/Core/tvOS/TVWebFileTransferManager.swift
 +++ b/SideStore/Core/tvOS/TVWebFileTransferManager.swift
 @@ -237,10 +237,10 @@ public final class TVWebFileTransferManager: @unchecked Sendable {
@@ -1679,7 +1765,7 @@ index fcf7d259..62a917d0 100644
          </body>
          </html>
 diff --git a/SideStore/DeepLinks/InstallAppDialog.swift b/SideStore/DeepLinks/InstallAppDialog.swift
-index 8275b3b0..76dd7182 100644
+index 8275b3b..76dd718 100644
 --- a/SideStore/DeepLinks/InstallAppDialog.swift
 +++ b/SideStore/DeepLinks/InstallAppDialog.swift
 @@ -18,12 +18,12 @@ public enum AppImportSourceMode: String, CaseIterable, Identifiable, Sendable {
@@ -1699,7 +1785,7 @@ index 8275b3b0..76dd7182 100644
          case .url:
              return "URL"
 diff --git a/SideStore/Handlers/PipelineHandler.swift b/SideStore/Handlers/PipelineHandler.swift
-index 6086de3a..b1ee477e 100644
+index 6086de3..b1ee477 100644
 --- a/SideStore/Handlers/PipelineHandler.swift
 +++ b/SideStore/Handlers/PipelineHandler.swift
 @@ -70,7 +70,7 @@ final class PipelineHandler: PipelineExecutionHandler,
@@ -1741,7 +1827,7 @@ index 6086de3a..b1ee477e 100644
          let cleanInitialID: String = {
              let trimmed = initialBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
 diff --git a/SideStore/Handlers/SignInFlowHandler.swift b/SideStore/Handlers/SignInFlowHandler.swift
-index 26085516..3f566b65 100644
+index 2608551..3f566b6 100644
 --- a/SideStore/Handlers/SignInFlowHandler.swift
 +++ b/SideStore/Handlers/SignInFlowHandler.swift
 @@ -43,7 +43,7 @@ class SignInFlowHandler: AnyObject, SignInHandler, AnisetteServerHandler {
@@ -1808,7 +1894,7 @@ index 26085516..3f566b65 100644
          
          return await withCheckedContinuation { continuation in
 diff --git a/SideStore/Utils/common/FileOutputStream.swift b/SideStore/Utils/common/FileOutputStream.swift
-index 5911dd31..8a996dca 100644
+index 5911dd3..8a996dc 100644
 --- a/SideStore/Utils/common/FileOutputStream.swift
 +++ b/SideStore/Utils/common/FileOutputStream.swift
 @@ -48,7 +48,7 @@ public class FileOutputStream: OutputStream {
@@ -1839,7 +1925,7 @@ index 5911dd31..8a996dca 100644
          }
      }
 diff --git a/SideStore/Utils/importexport/ImportExport.swift b/SideStore/Utils/importexport/ImportExport.swift
-index 5f5c7e3b..826e93a6 100644
+index 5f5c7e3..826e93a 100644
 --- a/SideStore/Utils/importexport/ImportExport.swift
 +++ b/SideStore/Utils/importexport/ImportExport.swift
 @@ -22,13 +22,13 @@ enum BackupEncryptionError: Error, LocalizedError {
@@ -1888,7 +1974,7 @@ index 5f5c7e3b..826e93a6 100644
          
          let handleSelectedURL: (URL?) -> Void = { selectedURL in
 diff --git a/SideStore/Views/Components/AppInfoView.swift b/SideStore/Views/Components/AppInfoView.swift
-index a2103dc3..0b9f874c 100644
+index a2103dc..0b9f874 100644
 --- a/SideStore/Views/Components/AppInfoView.swift
 +++ b/SideStore/Views/Components/AppInfoView.swift
 @@ -149,7 +149,7 @@ struct AppInfoView: View {
@@ -2027,7 +2113,7 @@ index a2103dc3..0b9f874c 100644
                                      .foregroundColor(.secondary)
                                  Text("Chạm công tắc để xem \(showResignedInfoPlist ? "bundle" : "resigned") Info.plist")
 diff --git a/SideStore/Views/Components/BundleResourceBrowserView.swift b/SideStore/Views/Components/BundleResourceBrowserView.swift
-index 5a065e22..2190fca7 100644
+index 5a065e2..2190fca 100644
 --- a/SideStore/Views/Components/BundleResourceBrowserView.swift
 +++ b/SideStore/Views/Components/BundleResourceBrowserView.swift
 @@ -45,7 +45,7 @@ struct BundleResourceBrowserView: View {
@@ -2076,7 +2162,7 @@ index 5a065e22..2190fca7 100644
          }
      }
 diff --git a/SideStore/Views/Components/CodeResourcesViewer.swift b/SideStore/Views/Components/CodeResourcesViewer.swift
-index 13ce0ecb..a06f08cd 100644
+index 13ce0ec..a06f08c 100644
 --- a/SideStore/Views/Components/CodeResourcesViewer.swift
 +++ b/SideStore/Views/Components/CodeResourcesViewer.swift
 @@ -72,11 +72,11 @@ struct CodeResourcesViewer: View {
@@ -2121,7 +2207,7 @@ index 13ce0ecb..a06f08cd 100644
              return
          }
 diff --git a/SideStore/Views/Components/EntitlementsCustomizationCoreView.swift b/SideStore/Views/Components/EntitlementsCustomizationCoreView.swift
-index 4a2af528..065c3145 100644
+index 4a2af52..065c314 100644
 --- a/SideStore/Views/Components/EntitlementsCustomizationCoreView.swift
 +++ b/SideStore/Views/Components/EntitlementsCustomizationCoreView.swift
 @@ -207,7 +207,7 @@ public struct EntitlementsCustomizationCoreView: View {
@@ -2152,7 +2238,7 @@ index 4a2af528..065c3145 100644
                          .disableAutocorrection(true)
                          .font(.system(size: 14, design: .monospaced))
 diff --git a/SideStore/Views/Components/InfoPlistContainerView.swift b/SideStore/Views/Components/InfoPlistContainerView.swift
-index cd399ba7..afcf88f0 100644
+index cd399ba..afcf88f 100644
 --- a/SideStore/Views/Components/InfoPlistContainerView.swift
 +++ b/SideStore/Views/Components/InfoPlistContainerView.swift
 @@ -20,19 +20,19 @@ struct PlistNode: Identifiable {
@@ -2195,7 +2281,7 @@ index cd399ba7..afcf88f0 100644
      var id: String { self.rawValue }
  }
 diff --git a/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift b/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift
-index d5150edf..78b5ba05 100644
+index d5150ed..78b5ba0 100644
 --- a/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift
 +++ b/SideStore/Views/Components/InfoPlistCustomizationCoreView.swift
 @@ -386,7 +386,7 @@ public struct InfoPlistCustomizationCoreView: View {
@@ -2208,7 +2294,7 @@ index d5150edf..78b5ba05 100644
                                  .padding(.horizontal, 6)
                                  .padding(.vertical, 2)
 diff --git a/SideStore/Views/Settings/Advanced/CacheMgmt/CacheManagementView.swift b/SideStore/Views/Settings/Advanced/CacheMgmt/CacheManagementView.swift
-index c5b019d8..77dfcab4 100644
+index c5b019d..77dfcab 100644
 --- a/SideStore/Views/Settings/Advanced/CacheMgmt/CacheManagementView.swift
 +++ b/SideStore/Views/Settings/Advanced/CacheMgmt/CacheManagementView.swift
 @@ -92,7 +92,7 @@ struct CacheManagementView: View {
@@ -2221,7 +2307,7 @@ index c5b019d8..77dfcab4 100644
              )
          }
 diff --git a/SideStore/Views/Settings/Advanced/Certificates/ActiveCertSectionView.swift b/SideStore/Views/Settings/Advanced/Certificates/ActiveCertSectionView.swift
-index a4ed8a2d..d6519448 100644
+index a4ed8a2..d651944 100644
 --- a/SideStore/Views/Settings/Advanced/Certificates/ActiveCertSectionView.swift
 +++ b/SideStore/Views/Settings/Advanced/Certificates/ActiveCertSectionView.swift
 @@ -95,8 +95,8 @@ struct ActiveCertSectionView: View {
@@ -2236,7 +2322,7 @@ index a4ed8a2d..d6519448 100644
                      .font(.subheadline)
              }
 diff --git a/SideStore/Views/Settings/Advanced/Certificates/CertificateDetailView.swift b/SideStore/Views/Settings/Advanced/Certificates/CertificateDetailView.swift
-index a3a24542..90293512 100644
+index a3a2454..9029351 100644
 --- a/SideStore/Views/Settings/Advanced/Certificates/CertificateDetailView.swift
 +++ b/SideStore/Views/Settings/Advanced/Certificates/CertificateDetailView.swift
 @@ -70,7 +70,7 @@ struct CertificateDetailView: View {
@@ -2249,7 +2335,7 @@ index a3a24542..90293512 100644
                      if let status = portalMetadata?.status ?? certificate.status {
                          detailRow(title: "Trạng thái", value: status)
 diff --git a/SideStore/Views/Settings/Advanced/Certificates/CertificateExporter.swift b/SideStore/Views/Settings/Advanced/Certificates/CertificateExporter.swift
-index b1c65c50..67ee2452 100644
+index b1c65c5..67ee245 100644
 --- a/SideStore/Views/Settings/Advanced/Certificates/CertificateExporter.swift
 +++ b/SideStore/Views/Settings/Advanced/Certificates/CertificateExporter.swift
 @@ -12,18 +12,18 @@ import SideSign
@@ -2293,7 +2379,7 @@ index b1c65c50..67ee2452 100644
          }
          if let onShare = onShare {
 diff --git a/SideStore/Views/Settings/Advanced/Certificates/CertificatesListView.swift b/SideStore/Views/Settings/Advanced/Certificates/CertificatesListView.swift
-index a030e770..effb8748 100644
+index a030e77..effb874 100644
 --- a/SideStore/Views/Settings/Advanced/Certificates/CertificatesListView.swift
 +++ b/SideStore/Views/Settings/Advanced/Certificates/CertificatesListView.swift
 @@ -108,9 +108,9 @@ private struct CertGroupHeaderView: View {
@@ -2309,7 +2395,7 @@ index a030e770..effb8748 100644
          }
          return group.name
 diff --git a/SideStore/Views/Settings/Advanced/Certificates/CertificatesView.swift b/SideStore/Views/Settings/Advanced/Certificates/CertificatesView.swift
-index daf9d7f1..96fb915e 100644
+index daf9d7f..96fb915 100644
 --- a/SideStore/Views/Settings/Advanced/Certificates/CertificatesView.swift
 +++ b/SideStore/Views/Settings/Advanced/Certificates/CertificatesView.swift
 @@ -119,7 +119,7 @@ struct CertificatesView: View {
@@ -2342,7 +2428,7 @@ index daf9d7f1..96fb915e 100644
                      Picker("Loại chứng chỉ", selection: $selectedCertificateType) {
                          ForEach(viewModel.availableCertificateTypes, id: \.rawValue) { certType in
 diff --git a/SideStore/Views/Settings/Advanced/Certificates/CertificatesViewModel.swift b/SideStore/Views/Settings/Advanced/Certificates/CertificatesViewModel.swift
-index ef463c3c..701869c9 100644
+index ef463c3..701869c 100644
 --- a/SideStore/Views/Settings/Advanced/Certificates/CertificatesViewModel.swift
 +++ b/SideStore/Views/Settings/Advanced/Certificates/CertificatesViewModel.swift
 @@ -21,9 +21,9 @@ enum PrivateKeyImportError: LocalizedError {
@@ -2534,7 +2620,7 @@ index ef463c3c..701869c9 100644
          importedSerialsThisBatch[serial] = (hasPrivateKey, filename)
          importSuccessCount += 1
 diff --git a/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift b/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift
-index f428de73..145e39f7 100644
+index f428de7..145e39f 100644
 --- a/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift
 +++ b/SideStore/Views/Settings/Advanced/Certificates/PrivateKeyTextInputView.swift
 @@ -67,7 +67,7 @@ struct PrivateKeyTextInputView: View {
@@ -2561,7 +2647,7 @@ index f428de73..145e39f7 100644
              }
              #endif
 diff --git a/SideStore/Views/Settings/Advanced/Certificates/SetCertificateAlertViewController.swift b/SideStore/Views/Settings/Advanced/Certificates/SetCertificateAlertViewController.swift
-index 7285b1e6..5a010800 100644
+index 7285b1e..5a01080 100644
 --- a/SideStore/Views/Settings/Advanced/Certificates/SetCertificateAlertViewController.swift
 +++ b/SideStore/Views/Settings/Advanced/Certificates/SetCertificateAlertViewController.swift
 @@ -60,20 +60,20 @@ final class SetCertificateAlertViewController: UIViewController {
@@ -2598,7 +2684,7 @@ index 7285b1e6..5a010800 100644
          """
          
 diff --git a/SideStore/Views/Settings/Advanced/Certificates/SignableCertificatesListViewController.swift b/SideStore/Views/Settings/Advanced/Certificates/SignableCertificatesListViewController.swift
-index 320b820c..b988ebca 100644
+index 320b820..b988ebc 100644
 --- a/SideStore/Views/Settings/Advanced/Certificates/SignableCertificatesListViewController.swift
 +++ b/SideStore/Views/Settings/Advanced/Certificates/SignableCertificatesListViewController.swift
 @@ -29,7 +29,7 @@ struct SignableCertificateRowView: View {
@@ -2631,7 +2717,7 @@ index 320b820c..b988ebca 100644
              cell.textLabel?.textColor = .white
              cell.textLabel?.font = .systemFont(ofSize: 12, weight: .regular)
 diff --git a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfig.swift b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfig.swift
-index 22f8d095..53adcd58 100644
+index 22f8d09..53adcd5 100644
 --- a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfig.swift
 +++ b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfig.swift
 @@ -38,6 +38,10 @@ final class ConnectionConfig: ObservableObject {
@@ -2658,7 +2744,7 @@ index 22f8d095..53adcd58 100644
          get { UserDefaults.standard.wireGuardServerHost ?? defaultWireGuardServerHost }
          set { UserDefaults.standard.wireGuardServerHost = newValue }
 diff --git a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
-index 83b0d429..a5df06fb 100644
+index 83b0d42..a5df06f 100644
 --- a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
 +++ b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
 @@ -58,6 +58,11 @@ struct ConnectionConfigView: View {
@@ -2951,7 +3037,7 @@ index 83b0d429..a5df06fb 100644
          presentationMode.wrappedValue.dismiss()
      }
 diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/AppGroups/AppGroupsListView.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/AppGroups/AppGroupsListView.swift
-index 69477a97..ec03f689 100644
+index 69477a9..ec03f68 100644
 --- a/SideStore/Views/Settings/Advanced/DeveloperServices/AppGroups/AppGroupsListView.swift
 +++ b/SideStore/Views/Settings/Advanced/DeveloperServices/AppGroups/AppGroupsListView.swift
 @@ -48,7 +48,7 @@ struct AppGroupsListView: View {
@@ -2964,7 +3050,7 @@ index 69477a97..ec03f689 100644
                              .font(.subheadline)
                      }
 diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/AppIDs/AppIDDetailView.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/AppIDs/AppIDDetailView.swift
-index 585de83b..487b7796 100644
+index 585de83..487b779 100644
 --- a/SideStore/Views/Settings/Advanced/DeveloperServices/AppIDs/AppIDDetailView.swift
 +++ b/SideStore/Views/Settings/Advanced/DeveloperServices/AppIDs/AppIDDetailView.swift
 @@ -33,7 +33,7 @@ struct AppIDDetailView: View {
@@ -2995,7 +3081,7 @@ index 585de83b..487b7796 100644
          case .classKit: return "ClassKit"
          case .autoFillCredentialProvider: return "Nhà cung cấp thông tin tự điền"
 diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/AppIDs/AppIDsListView.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/AppIDs/AppIDsListView.swift
-index 50244531..fcff2ced 100644
+index 5024453..fcff2ce 100644
 --- a/SideStore/Views/Settings/Advanced/DeveloperServices/AppIDs/AppIDsListView.swift
 +++ b/SideStore/Views/Settings/Advanced/DeveloperServices/AppIDs/AppIDsListView.swift
 @@ -44,7 +44,7 @@ struct AppIDsListView: View {
@@ -3046,7 +3132,7 @@ index 50244531..fcff2ced 100644
  
      private func formatDate(_ date: Date) -> String {
 diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/Certificates/CertificatePortalDetailView.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/Certificates/CertificatePortalDetailView.swift
-index b45ebd85..d3ccba66 100644
+index b45ebd8..d3ccba6 100644
 --- a/SideStore/Views/Settings/Advanced/DeveloperServices/Certificates/CertificatePortalDetailView.swift
 +++ b/SideStore/Views/Settings/Advanced/DeveloperServices/Certificates/CertificatePortalDetailView.swift
 @@ -36,7 +36,7 @@ struct CertificatePortalDetailView: View {
@@ -3059,7 +3145,7 @@ index b45ebd85..d3ccba66 100644
                  if let platform = certificate.platform {
                      InfoRow(label: "Nền tảng", value: platform)
 diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/Certificates/CertificatesPortalListView.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/Certificates/CertificatesPortalListView.swift
-index 66a339be..fc4ab081 100644
+index 66a339b..fc4ab08 100644
 --- a/SideStore/Views/Settings/Advanced/DeveloperServices/Certificates/CertificatesPortalListView.swift
 +++ b/SideStore/Views/Settings/Advanced/DeveloperServices/Certificates/CertificatesPortalListView.swift
 @@ -41,7 +41,7 @@ struct CertificatesPortalListView: View {
@@ -3072,7 +3158,7 @@ index 66a339be..fc4ab081 100644
                              .font(.subheadline)
                      }
 diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesView.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesView.swift
-index 9c16ed4a..b8caafa6 100644
+index 9c16ed4..b8caafa 100644
 --- a/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesView.swift
 +++ b/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesView.swift
 @@ -175,7 +175,7 @@ struct DeveloperServicesView: View {
@@ -3085,7 +3171,7 @@ index 9c16ed4a..b8caafa6 100644
              )
          }
 diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesViewModel.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesViewModel.swift
-index 29511c50..a68a630c 100644
+index 29511c5..a68a630 100644
 --- a/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesViewModel.swift
 +++ b/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesViewModel.swift
 @@ -86,7 +86,7 @@ class DeveloperServicesViewModel: ObservableObject {
@@ -3206,7 +3292,7 @@ index 29511c50..a68a630c 100644
          } catch {
              self.errorMessage = error.localizedDescription
 diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/Devices/DevicesListView.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/Devices/DevicesListView.swift
-index 35456ea5..80445ee5 100644
+index 35456ea..80445ee 100644
 --- a/SideStore/Views/Settings/Advanced/DeveloperServices/Devices/DevicesListView.swift
 +++ b/SideStore/Views/Settings/Advanced/DeveloperServices/Devices/DevicesListView.swift
 @@ -62,7 +62,7 @@ struct DevicesListView: View {
@@ -3219,7 +3305,7 @@ index 35456ea5..80445ee5 100644
                              .font(.subheadline)
                      }
 diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/CreateManualProfileView.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/CreateManualProfileView.swift
-index 893d0850..97f93fb7 100644
+index 893d085..97f93fb 100644
 --- a/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/CreateManualProfileView.swift
 +++ b/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/CreateManualProfileView.swift
 @@ -56,8 +56,8 @@ struct CreateManualProfileView: View {
@@ -3234,7 +3320,7 @@ index 893d0850..97f93fb7 100644
                      if viewModel.appIDs.isEmpty {
                          if viewModel.isLoading {
 diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/ProfilePortalDetailView.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/ProfilePortalDetailView.swift
-index 7c1e2695..54fa0e5d 100644
+index 7c1e269..54fa0e5 100644
 --- a/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/ProfilePortalDetailView.swift
 +++ b/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/ProfilePortalDetailView.swift
 @@ -67,7 +67,7 @@ struct ProfilePortalDetailView: View {
@@ -3256,7 +3342,7 @@ index 7c1e2695..54fa0e5d 100644
                          ForEach(viewModel.appIDs, id: \.identifier) { appID in
                              Text("\(appID.name) (\(appID.bundleIdentifier))").tag(appID.identifier)
 diff --git a/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/ProfilesListView.swift b/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/ProfilesListView.swift
-index a787ce9a..71f34e2d 100644
+index a787ce9..71f34e2 100644
 --- a/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/ProfilesListView.swift
 +++ b/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/ProfilesListView.swift
 @@ -43,7 +43,7 @@ struct ProfilesListView: View {
@@ -3269,7 +3355,7 @@ index a787ce9a..71f34e2d 100644
                              .font(.subheadline)
                      }
 diff --git a/SideStore/Views/Settings/Advanced/JIT/SideJITServerConfigView.swift b/SideStore/Views/Settings/Advanced/JIT/SideJITServerConfigView.swift
-index a80d6de0..d87d61e4 100644
+index a80d6de..d87d61e 100644
 --- a/SideStore/Views/Settings/Advanced/JIT/SideJITServerConfigView.swift
 +++ b/SideStore/Views/Settings/Advanced/JIT/SideJITServerConfigView.swift
 @@ -29,7 +29,7 @@ enum SideJITConnectionStatus: Equatable {
@@ -3282,7 +3368,7 @@ index a80d6de0..d87d61e4 100644
          }
      }
 diff --git a/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryView.swift b/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryView.swift
-index f08c84fd..9276c4f9 100644
+index f08c84f..9276c4f 100644
 --- a/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryView.swift
 +++ b/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryView.swift
 @@ -100,10 +100,10 @@ struct BonjourDiscoveryView: View {
@@ -3299,7 +3385,7 @@ index f08c84fd..9276c4f9 100644
                      }
                  }
 diff --git a/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryViewModel.swift b/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryViewModel.swift
-index dbc238e7..ceed5b50 100644
+index dbc238e..ceed5b5 100644
 --- a/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryViewModel.swift
 +++ b/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryViewModel.swift
 @@ -14,13 +14,13 @@ import Network
@@ -3371,7 +3457,7 @@ index dbc238e7..ceed5b50 100644
          }
      }
 diff --git a/SideStore/Views/Settings/Advanced/PairingFile/PairingFileDetailView.swift b/SideStore/Views/Settings/Advanced/PairingFile/PairingFileDetailView.swift
-index aaa51fe8..b374484c 100644
+index aaa51fe..b374484 100644
 --- a/SideStore/Views/Settings/Advanced/PairingFile/PairingFileDetailView.swift
 +++ b/SideStore/Views/Settings/Advanced/PairingFile/PairingFileDetailView.swift
 @@ -68,9 +68,9 @@ struct PairingFileDetailView: View {
@@ -3435,7 +3521,7 @@ index aaa51fe8..b374484c 100644
          }
      }
 diff --git a/SideStore/Views/Settings/Advanced/PairingFile/PairingFileManagementView.swift b/SideStore/Views/Settings/Advanced/PairingFile/PairingFileManagementView.swift
-index c71dd16e..6018e4df 100644
+index c71dd16..6018e4d 100644
 --- a/SideStore/Views/Settings/Advanced/PairingFile/PairingFileManagementView.swift
 +++ b/SideStore/Views/Settings/Advanced/PairingFile/PairingFileManagementView.swift
 @@ -262,7 +262,7 @@ struct PairingFileManagementView: View {
@@ -3475,7 +3561,7 @@ index c71dd16e..6018e4df 100644
      }
  
 diff --git a/SideStore/Views/Settings/Advanced/PairingFile/PairingFileManagementViewModel.swift b/SideStore/Views/Settings/Advanced/PairingFile/PairingFileManagementViewModel.swift
-index 4b48356d..f88c1075 100644
+index 4b48356..f88c107 100644
 --- a/SideStore/Views/Settings/Advanced/PairingFile/PairingFileManagementViewModel.swift
 +++ b/SideStore/Views/Settings/Advanced/PairingFile/PairingFileManagementViewModel.swift
 @@ -84,7 +84,7 @@ public final class PairingFileManagementViewModel: ObservableObject {
@@ -3524,7 +3610,7 @@ index 4b48356d..f88c1075 100644
          }
      }
 diff --git a/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairTargetDialog.swift b/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairTargetDialog.swift
-index 13fcdcd1..c89fc89a 100644
+index 13fcdcd..c89fc89 100644
 --- a/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairTargetDialog.swift
 +++ b/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairTargetDialog.swift
 @@ -30,10 +30,10 @@ struct WirelessPairTargetDialog: View {
@@ -3541,7 +3627,7 @@ index 13fcdcd1..c89fc89a 100644
              .toolbar {
                  ToolbarItem(placement: .navigationBarLeading) {
 diff --git a/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairView.swift b/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairView.swift
-index 8cd00e36..ffe790c6 100644
+index 8cd00e3..ffe790c 100644
 --- a/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairView.swift
 +++ b/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairView.swift
 @@ -281,7 +281,7 @@ struct ConnectionDetailsCard: View {
@@ -3554,7 +3640,7 @@ index 8cd00e36..ffe790c6 100644
      ]}
      
 diff --git a/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairViewModel.swift b/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairViewModel.swift
-index bcb2408a..79e5172a 100644
+index bcb2408..79e5172 100644
 --- a/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairViewModel.swift
 +++ b/SideStore/Views/Settings/Advanced/PairingFile/WirelessPair/WirelessPairViewModel.swift
 @@ -54,9 +54,9 @@ struct WirelessPairTarget: Identifiable, Hashable {
@@ -3570,7 +3656,7 @@ index bcb2408a..79e5172a 100644
      }
      
 diff --git a/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementView.swift b/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementView.swift
-index e5047613..b0aaf5ae 100644
+index e504761..b0aaf5a 100644
 --- a/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementView.swift
 +++ b/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementView.swift
 @@ -98,7 +98,7 @@ struct ProfileManagementView: View {
@@ -3637,7 +3723,7 @@ index e5047613..b0aaf5ae 100644
      }
  
 diff --git a/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementViewModel.swift b/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementViewModel.swift
-index 992f7a00..c108a469 100644
+index 992f7a0..c108a46 100644
 --- a/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementViewModel.swift
 +++ b/SideStore/Views/Settings/Advanced/Profiles/ProfileManagementViewModel.swift
 @@ -118,7 +118,7 @@ final class ProfileManagementViewModel: ObservableObject, @unchecked Sendable {
@@ -3659,7 +3745,7 @@ index 992f7a00..c108a469 100644
      }
  
 diff --git a/SideStore/Views/Settings/Advanced/Profiles/SelectProfileViewController.swift b/SideStore/Views/Settings/Advanced/Profiles/SelectProfileViewController.swift
-index 7d1a1b36..e601fa23 100644
+index 7d1a1b3..e601fa2 100644
 --- a/SideStore/Views/Settings/Advanced/Profiles/SelectProfileViewController.swift
 +++ b/SideStore/Views/Settings/Advanced/Profiles/SelectProfileViewController.swift
 @@ -198,7 +198,7 @@ final class SelectProfileViewController: UITableViewController {
@@ -3672,7 +3758,7 @@ index 7d1a1b36..e601fa23 100644
          }
  
 diff --git a/SideStore/Views/Settings/Advanced/Profiles/SetProfileAlertViewController.swift b/SideStore/Views/Settings/Advanced/Profiles/SetProfileAlertViewController.swift
-index 50ce663d..0de0f5ac 100644
+index 50ce663..0de0f5a 100644
 --- a/SideStore/Views/Settings/Advanced/Profiles/SetProfileAlertViewController.swift
 +++ b/SideStore/Views/Settings/Advanced/Profiles/SetProfileAlertViewController.swift
 @@ -37,14 +37,14 @@ final class SetProfileAlertViewController: UIViewController {
@@ -3723,7 +3809,7 @@ index 50ce663d..0de0f5ac 100644
  
          let detailsLabel = UILabel()
 diff --git a/SideStore/Views/Settings/Advanced/UserCustomizations/UserCustomizationsView.swift b/SideStore/Views/Settings/Advanced/UserCustomizations/UserCustomizationsView.swift
-index dc483b29..e4f67247 100644
+index dc483b2..e4f6724 100644
 --- a/SideStore/Views/Settings/Advanced/UserCustomizations/UserCustomizationsView.swift
 +++ b/SideStore/Views/Settings/Advanced/UserCustomizations/UserCustomizationsView.swift
 @@ -480,7 +480,7 @@ struct UserCustomizationsView: View {
@@ -3736,7 +3822,7 @@ index dc483b29..e4f67247 100644
                  preferResignedIPA = pendingPreferIPAOngoing
                  UserDefaults.standard.preferResignedIPA = pendingPreferIPAOngoing
 diff --git a/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift b/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift
-index 84b8cbef..eb0a6de9 100644
+index 84b8cbe..eb0a6de 100644
 --- a/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift
 +++ b/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift
 @@ -698,7 +698,7 @@ struct DeveloperOptionsView: View {
@@ -3758,7 +3844,7 @@ index 84b8cbef..eb0a6de9 100644
          NotificationCenter.default.post(name: .TVTopShelfItemsDidChange, object: nil)
          let title = NSLocalizedString("Đã tải lại Top Shelf", comment: "")
 diff --git a/SideStore/Views/Settings/TechyThings/ErrorLog/ConsoleLogView.swift b/SideStore/Views/Settings/TechyThings/ErrorLog/ConsoleLogView.swift
-index 0226446b..7ac3ba7a 100644
+index 0226446..7ac3ba7 100644
 --- a/SideStore/Views/Settings/TechyThings/ErrorLog/ConsoleLogView.swift
 +++ b/SideStore/Views/Settings/TechyThings/ErrorLog/ConsoleLogView.swift
 @@ -150,7 +150,7 @@ class ConsoleLogViewModel: ObservableObject {
@@ -3771,7 +3857,7 @@ index 0226446b..7ac3ba7a 100644
                          return (formattedLines, currentSize, true)
                      }
 diff --git a/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckView.swift b/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckView.swift
-index 79950695..72bb1bb9 100644
+index 7995069..72bb1bb 100644
 --- a/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckView.swift
 +++ b/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckView.swift
 @@ -27,8 +27,8 @@ struct HealthCheckView: View {
@@ -3841,7 +3927,7 @@ index 79950695..72bb1bb9 100644
                  }
                  
 diff --git a/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckViewModel.swift b/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckViewModel.swift
-index 8ee738a9..1828280e 100644
+index 8ee738a..1828280 100644
 --- a/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckViewModel.swift
 +++ b/SideStore/Views/Settings/TechyThings/HealthCheck/HealthCheckViewModel.swift
 @@ -109,7 +109,7 @@ final class HealthCheckViewModel: ObservableObject {
@@ -3863,7 +3949,7 @@ index 8ee738a9..1828280e 100644
  
          switch m.readyResult {
 diff --git a/SideStore/Views/Settings/TechyThings/StorageExplorer/DirectoryExplorerView.swift b/SideStore/Views/Settings/TechyThings/StorageExplorer/DirectoryExplorerView.swift
-index 64ca072e..f25ea931 100644
+index 64ca072..f25ea93 100644
 --- a/SideStore/Views/Settings/TechyThings/StorageExplorer/DirectoryExplorerView.swift
 +++ b/SideStore/Views/Settings/TechyThings/StorageExplorer/DirectoryExplorerView.swift
 @@ -24,7 +24,7 @@ public struct DirectoryExplorerView: View {
@@ -3914,7 +4000,7 @@ index 64ca072e..f25ea931 100644
                  if !viewModel.isSelectionMode { viewModel.selectedURLs.removeAll() }
              }
 diff --git a/SideStore/Views/Settings/TechyThings/StorageExplorer/StorageExplorerView.swift b/SideStore/Views/Settings/TechyThings/StorageExplorer/StorageExplorerView.swift
-index 298b65b8..e82f9add 100644
+index 298b65b..e82f9ad 100644
 --- a/SideStore/Views/Settings/TechyThings/StorageExplorer/StorageExplorerView.swift
 +++ b/SideStore/Views/Settings/TechyThings/StorageExplorer/StorageExplorerView.swift
 @@ -102,7 +102,7 @@ public struct StorageExplorerView: View {
@@ -3927,7 +4013,7 @@ index 298b65b8..e82f9add 100644
                          iconName: "shippingbox",
                          url: groupURL
 diff --git a/SideStore/Views/Settings/TechyThings/StorageExplorer/StorageExplorerViewModel.swift b/SideStore/Views/Settings/TechyThings/StorageExplorer/StorageExplorerViewModel.swift
-index 79254734..924e978a 100644
+index 7925473..924e978 100644
 --- a/SideStore/Views/Settings/TechyThings/StorageExplorer/StorageExplorerViewModel.swift
 +++ b/SideStore/Views/Settings/TechyThings/StorageExplorer/StorageExplorerViewModel.swift
 @@ -25,11 +25,11 @@ public final class StorageExplorerClipboard: ObservableObject {
