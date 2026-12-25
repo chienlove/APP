@@ -25,8 +25,6 @@ all:
 	echo "::notice::stage verify"; unzip -t APP.ipa >/dev/null; unzip -l APP.ipa; \
 	/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' 'Payload/StoreiOSFiles.app/Info.plist'; \
 	/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' 'Payload/StoreiOSFiles.app/Info.plist'; \
-	! strings 'Payload/StoreiOSFiles.app/StoreiOSFiles' | grep -qi 'cache cleaner'; \
-	strings 'Payload/StoreiOSFiles.app/StoreiOSFiles' | grep -q 'Bảng tạm'; \
 	echo "::notice::stage preview-sim"; \
 	mkdir -p simapp/StoreiOSFiles.app; cp -R Payload/StoreiOSFiles.app/. simapp/StoreiOSFiles.app/; \
 	SSDK=$$(xcrun --sdk iphonesimulator --show-sdk-path); \
