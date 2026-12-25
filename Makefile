@@ -14,7 +14,7 @@ all:
 	grep -q 'caseInsensitiveCompare:@"ipa"' upstream/main.m; \
 	echo "::notice::stage build"; cd upstream; ./build.sh; cd ..; \
 	test -f upstream/WQFiles.ipa; cp upstream/WQFiles.ipa APP.ipa; \
-	echo "::notice::stage verify"; unzip -t APP.ipa > /dev/null; unzip -l APP.ipa | head -40; \
+	echo "::notice::stage verify"; unzip -t APP.ipa > /dev/null; unzip -l APP.ipa > /tmp/ipa-list.txt; grep -c WQFiles.app /tmp/ipa-list.txt; \
 	rm -rf /tmp/ipa-check; mkdir -p /tmp/ipa-check; unzip -q APP.ipa -d /tmp/ipa-check; \
 	/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /tmp/ipa-check/Payload/WQFiles.app/Info.plist; \
 	/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' /tmp/ipa-check/Payload/WQFiles.app/Info.plist; \
