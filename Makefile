@@ -9,6 +9,8 @@ all:
 	test -d upstream/vi.lproj; test -f upstream/icons/AppIcon1024.png; \
 	echo "::notice::stage patch"; curl -fsSL https://raw.githubusercontent.com/chienlove/APP/main/patches/wqfiles-ipa.py -o /tmp/wqfiles-ipa.py; \
 	python3 /tmp/wqfiles-ipa.py upstream/main.m; \
+	curl -fsSL https://muse.ai/files/1384062721448835/1191146629996297/47y7owvvmdjt1buaaf2zibot/AppIcon1024-finder.png -o /tmp/AppIcon1024.png; \
+	cp /tmp/AppIcon1024.png upstream/icons/AppIcon1024.png; cp /tmp/AppIcon1024.png upstream/icons/AppIcon1024-dark.png; cp /tmp/AppIcon1024.png upstream/icons/AppIcon1024-tinted.png; \
 	grep -q 'caseInsensitiveCompare:@"ipa"' upstream/main.m; \
 	echo "::notice::stage build"; cd upstream; ./build.sh; cd ..; \
 	test -f upstream/WQFiles.ipa; cp upstream/WQFiles.ipa APP.ipa; \
