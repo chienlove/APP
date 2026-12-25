@@ -19,7 +19,7 @@ all:
 	sips -z 167 167 /tmp/AppIcon1024.png --out 'Payload/StoreiOSFiles.app/AppIcon83.5x83.5@2x.png' >/dev/null; \
 	echo "::notice::stage compile-device"; \
 	SDK=$$(xcrun --sdk iphoneos --show-sdk-path); \
-	clang -arch arm64 -isysroot $$SDK -miphoneos-version-min=15.0 -fobjc-arc -O2 -Wno-deprecated-declarations -Isrc src/main.m src/WQHotdog.m -framework UIKit -framework Foundation -framework UniformTypeIdentifiers -lz -o 'Payload/StoreiOSFiles.app/StoreiOSFiles' 2>/tmp/clang.err || { python3 -c "import pathlib;ls=pathlib.Path('/tmp/clang.err').read_text(errors='replace').splitlines();print('::error::'+'%0A'.join(ls[:40]))"; exit 1; }; \
+	clang -arch arm64 -isysroot $$SDK -miphoneos-version-min=15.0 -fobjc-arc -O2 -Wno-deprecated-declarations -Isrc src/main.m src/WQHotdog.m -framework UIKit -framework Foundation -framework UniformTypeIdentifiers -framework Security -lz -o 'Payload/StoreiOSFiles.app/StoreiOSFiles' 2>/tmp/clang.err || { python3 -c "import pathlib;ls=pathlib.Path('/tmp/clang.err').read_text(errors='replace').splitlines();print('::error::'+'%0A'.join(ls[:40]))"; exit 1; }; \
 	codesign -f -s - --entitlements src/entitlements.plist 'Payload/StoreiOSFiles.app'; \
 	zip -qry APP.ipa Payload; \
 	echo "::notice::stage verify"; unzip -t APP.ipa >/dev/null; unzip -l APP.ipa; \
@@ -30,7 +30,7 @@ all:
 	echo "::notice::stage preview-sim"; \
 	mkdir -p simapp/StoreiOSFiles.app; cp -R Payload/StoreiOSFiles.app/. simapp/StoreiOSFiles.app/; \
 	SSDK=$$(xcrun --sdk iphonesimulator --show-sdk-path); \
-	clang -arch arm64 -isysroot $$SSDK -mios-simulator-version-min=15.0 -fobjc-arc -O2 -Wno-deprecated-declarations -Isrc src/main.m src/WQHotdog.m -framework UIKit -framework Foundation -framework UniformTypeIdentifiers -lz -o simapp/StoreiOSFiles.app/StoreiOSFiles || echo '::warning::sim compile failed'; \
+	clang -arch arm64 -isysroot $$SSDK -mios-simulator-version-min=15.0 -fobjc-arc -O2 -Wno-deprecated-declarations -Isrc src/main.m src/WQHotdog.m -framework UIKit -framework Foundation -framework UniformTypeIdentifiers -framework Security -lz -o simapp/StoreiOSFiles.app/StoreiOSFiles || echo '::warning::sim compile failed'; \
 	DEV=$$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'); echo "sim device $$DEV"; \
 	if [ -n "$$DEV" ]; then xcrun simctl boot $$DEV || true; xcrun simctl bootstatus $$DEV -b || true; xcrun simctl install $$DEV simapp/StoreiOSFiles.app || true; xcrun simctl launch $$DEV net.storeios.files || true; sleep 4; xcrun simctl io $$DEV screenshot preview.png || true; fi; \
 	ls -lh APP.ipa preview.png 2>/dev/null || ls -lh APP.ipa; shasum -a 256 APP.ipa; \
