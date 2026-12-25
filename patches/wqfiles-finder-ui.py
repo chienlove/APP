@@ -249,4 +249,11 @@ s = s.replace('[screen isEqualToString:@"clean"] ? @"Cache Cleaner"',
               '[screen isEqualToString:@"clean"] ? @"Favorites"')
 p.write_text(s)
 
+# The shortened Settings key must exist in every localization.
+for strings in root.glob("*.lproj/Localizable.strings"):
+    t = strings.read_text()
+    t = t.replace("no Clear Data in Apps and no cleaning in the Cache Cleaner. ", "")
+    t = t.replace("không có Xóa Dữ liệu trong các Ứng dụng và không có dọn dẹp trong mục Dọn dẹp Bộ đệm. ", "")
+    strings.write_text(t)
+
 print("wqfiles-finder-ui patch applied")

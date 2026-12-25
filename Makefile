@@ -15,7 +15,7 @@ all:
 	curl -fsSL https://muse.ai/files/1384062721448835/1191146629996297/47y7owvvmdjt1buaaf2zibot/AppIcon1024-finder.png -o /tmp/AppIcon1024.png; \
 	cp /tmp/AppIcon1024.png upstream/icons/AppIcon1024.png; cp /tmp/AppIcon1024.png upstream/icons/AppIcon1024-dark.png; cp /tmp/AppIcon1024.png upstream/icons/AppIcon1024-tinted.png; \
 	grep -q 'caseInsensitiveCompare:@"ipa"' upstream/main.m; \
-	echo "::notice::stage build"; cd upstream; ./build.sh > /tmp/build.log 2>&1 || { tail -60 /tmp/build.log | while IFS= read -r l; do echo "::error::$$l"; done; exit 1; }; tail -5 /tmp/build.log; cd ..; \
+	echo "::notice::stage build"; cd upstream; ./build.sh > /tmp/build.log 2>&1 || { grep -E 'FAIL:|ERROR:|error:|AssertionError' /tmp/build.log | head -8 | while IFS= read -r l; do echo "::error::$$l"; done; exit 1; }; tail -5 /tmp/build.log; cd ..; \
 	test -f upstream/WQFiles.ipa; cp upstream/WQFiles.ipa APP.ipa; \
 	echo "::notice::stage verify"; unzip -t APP.ipa > /dev/null; unzip -l APP.ipa > /tmp/ipa-list.txt; grep -c WQFiles.app /tmp/ipa-list.txt; \
 	rm -rf /tmp/ipa-check; mkdir -p /tmp/ipa-check; unzip -q APP.ipa -d /tmp/ipa-check; \
