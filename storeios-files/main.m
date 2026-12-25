@@ -142,6 +142,64 @@ static BOOL SFExtractZip(NSString *zipPath, NSString *destDir, NSString **errOut
     if (!any) { *errOut = @"Không giải nén được (định dạng không hỗ trợ hoặc tập tin hỏng)."; return NO; }
     return YES;
 }
+
+static NSArray<NSDictionary *> *SFZipEntries(NSString *zipPath) {
+    SFGrant(zipPath.stringByDeletingLastPathComponent);
+    NSData *data = [NSData dataWithContentsOfFile:zipPath];
+    if (!data) return @[];
+    const uint8_t *b = data.bytes; NSUInteger len = data.length, off = 0;
+    NSMutableArray *out = [NSMutableArray array];
+    while (off + 30 <= len && SFRead32(b+off) == 0x04034b50) {
+        uint16_t method = SFRead16(b+off+8);
+        uint32_t csize = SFRead32(b+off+18), usize = SFRead32(b+off+22);
+        uint16_t nlen = SFRead16(b+off+26), elen = SFRead16(b+off+28);
+        if (off + 30 + nlen + elen > len) break;
+        NSString *name = [[NSString alloc] initWithBytes:b+off+30 length:nlen encoding:NSUTF8StringEncoding] ?: @"";
+        NSUInteger dataOff = off + 30 + nlen + elen;
+        if (dataOff + csize > len) break;
+        [out addObject:@{@"name": name, @"method": @(method), @"csize": @(csize), @"usize": @(usize), @"off": @(dataOff)}];
+        off = dataOff + csize;
+    }
+    return out;
+}
+static NSData *SFZipEntryData(NSString *zipPath, NSDictionary *e) {
+    NSData *data = [NSData dataWithContentsOfFile:zipPath];
+    if (!data) return nil;
+    const uint8_t *b = data.bytes;
+    NSUInteger off = [e[@"off"] unsignedIntegerValue];
+    uint32_t csize = [e[@"csize"] unsignedIntValue], usize = [e[@"usize"] unsignedIntValue];
+    if (off + csize > data.length) return nil;
+    if ([e[@"method"] intValue] == 0) return [NSData dataWithBytes:b+off length:csize];
+    if ([e[@"method"] intValue] != 8) return nil;
+    NSMutableData *buf = [NSMutableData dataWithLength:usize];
+    z_stream zs = {0};
+    zs.next_in = (Bytef *)(b+off); zs.avail_in = csize;
+    zs.next_out = buf.mutableBytes; zs.avail_out = (uInt)usize;
+    NSData *out = nil;
+    if (inflateInit2(&zs, -15) == Z_OK) {
+        int r = inflate(&zs, Z_FINISH); inflateEnd(&zs);
+        if (r == Z_STREAM_END || r == Z_OK) { buf.length = zs.total_out; out = buf; }
+    }
+    return out;
+}
+static BOOL SFMachOEncrypted(NSData *d) {
+    if (d.length < 32) return NO;
+    const uint8_t *b = d.bytes;
+    uint32_t magic = SFRead32(b);
+    if (magic == 0xcafebabe || magic == 0xbebafeca) return NO;
+    BOOL is64 = (magic == 0xfeedfacf);
+    if (!is64 && magic != 0xfeedface) return NO;
+    uint32_t ncmds = SFRead32(b+16);
+    NSUInteger off = is64 ? 32 : 28;
+    for (uint32_t i = 0; i < ncmds && off + 8 <= d.length; i++) {
+        uint32_t cmd = SFRead32(b+off), cmdsize = SFRead32(b+off+4);
+        if ((cmd == 0x21 || cmd == 0x2c) && off + 20 <= d.length)
+            return SFRead32(b+off+16) != 0;
+        if (cmdsize < 8) break;
+        off += cmdsize;
+    }
+    return NO;
+}
 static void SFAppend16(NSMutableData *d, uint16_t v) { uint8_t p[2] = {v & 0xff, v >> 8}; [d appendBytes:p length:2]; }
 static void SFAppend32(NSMutableData *d, uint32_t v) { uint8_t p[4] = {v & 0xff, (v>>8)&0xff, (v>>16)&0xff, (v>>24)&0xff}; [d appendBytes:p length:4]; }
 static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *zipPath, NSString **errOut) {
@@ -491,17 +549,86 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
 - (void)infoTap:(UIButton *)b { [self showInfo:[self full:_shown[b.tag]]]; }
 - (void)showInfo:(NSString *)full {
     NSDictionary *at = SFAttrs(full);
-    NSString *msg = [NSString stringWithFormat:@"Đường dẫn:\n%@\n\nLoại: %@\nDung lượng: %@\nSửa đổi: %@\nQuyền: %@",
-        full, SFIsDir(full) ? @"Thư mục" : @"Tập tin",
+    struct stat st; BOOL hasStat = lstat(full.fileSystemRepresentation, &st) == 0;
+    BOOL isLink = hasStat && S_ISLNK(st.st_mode);
+    NSString *target = isLink ? [[NSFileManager defaultManager] destinationOfSymbolicLinkAtPath:full error:nil] : nil;
+    NSString *perm = @"—";
+    if (hasStat) {
+        char buf[16]; snprintf(buf, sizeof(buf), "%03o", st.st_mode & 0777);
+        NSMutableString *rwx = [NSMutableString string];
+        const char *bits = "rwxrwxrwx";
+        for (int i = 0; i < 9; i++) [rwx appendFormat:@"%c", (st.st_mode & (1 << (8 - i))) ? bits[i] : '-'];
+        perm = [NSString stringWithFormat:@"%s (%@)", buf, rwx];
+    }
+    NSString *created = SFDateStr(at[NSFileCreationDate]);
+    NSString *modified = SFDateStr(at[NSFileModificationDate]);
+    NSMutableString *msg = [NSMutableString stringWithFormat:@"Đường dẫn:\n%@\n\nLoại: %@%@\nDung lượng: %@\nNgày tạo: %@\nSửa đổi: %@\nQuyền: %@",
+        full, SFIsDir(full) ? @"Thư mục" : @"Tập tin", isLink ? @" (liên kết tượng trưng)" : @"",
         SFSizeStr([at[NSFileSize] unsignedLongLongValue]),
-        SFDateStr(at[NSFileModificationDate]).length ? SFDateStr(at[NSFileModificationDate]) : @"—",
-        at[NSFilePosixPermissions] ?: @"—"];
+        created.length ? created : @"—", modified.length ? modified : @"—", perm];
+    if (hasStat) [msg appendFormat:@"\nChủ sở hữu: %u · Nhóm: %u", st.st_uid, st.st_gid];
+    if (target) [msg appendFormat:@"\nTrỏ tới: %@", target];
     UIAlertController *a = [UIAlertController alertControllerWithTitle:full.lastPathComponent message:msg preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Sao chép đường dẫn" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
         [UIPasteboard generalPasteboard].string = full;
     }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Đóng" style:UIAlertActionStyleCancel handler:nil]];
     [self presentViewController:a animated:YES completion:nil];
+}
+- (void)showArchiveInfo:(NSString *)full {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSArray<NSDictionary *> *entries = SFZipEntries(full);
+        unsigned long long total = 0;
+        NSDictionary *infoEntry = nil;
+        for (NSDictionary *e in entries) {
+            total += [e[@"usize"] unsignedLongLongValue];
+            NSString *n = e[@"name"];
+            if ([n hasPrefix:@"Payload/"] && [n hasSuffix:@".app/Info.plist"] &&
+                [n componentsSeparatedByString:@"/"].count == 3) infoEntry = e;
+        }
+        NSDictionary *plist = nil;
+        if (infoEntry) {
+            NSData *d = SFZipEntryData(full, infoEntry);
+            if (d) plist = [NSPropertyListSerialization propertyListWithData:d options:0 format:nil error:nil];
+        }
+        BOOL encrypted = NO; BOOL checkedEnc = NO;
+        NSString *exec = plist[@"CFBundleExecutable"];
+        if (exec.length) {
+            for (NSDictionary *e in entries) {
+                NSString *n = e[@"name"];
+                if ([n hasPrefix:@"Payload/"] && [n hasSuffix:[@"/" stringByAppendingString:exec]] &&
+                    [n componentsSeparatedByString:@"/"].count == 3) {
+                    NSData *d = SFZipEntryData(full, e);
+                    if (d) { encrypted = SFMachOEncrypted(d); checkedEnc = YES; }
+                    break;
+                }
+            }
+        }
+        NSDictionary *at = SFAttrs(full);
+        NSMutableString *msg = [NSMutableString string];
+        if (plist) {
+            [msg appendFormat:@"Tên ứng dụng: %@\nMã ứng dụng: %@\nPhiên bản: %@ (%@)\niOS tối thiểu: %@\nCòn mã hóa FairPlay: %@\n",
+                plist[@"CFBundleDisplayName"] ?: plist[@"CFBundleName"] ?: @"—",
+                plist[@"CFBundleIdentifier"] ?: @"—",
+                plist[@"CFBundleShortVersionString"] ?: @"—", plist[@"CFBundleVersion"] ?: @"—",
+                plist[@"MinimumOSVersion"] ?: @"—",
+                checkedEnc ? (encrypted ? @"Có" : @"Không") : @"Không đọc được"];
+        }
+        [msg appendFormat:@"Dung lượng gói: %@\nSố mục trong gói: %lu\nDung lượng sau giải nén: %@",
+            SFSizeStr([at[NSFileSize] unsignedLongLongValue]),
+            (unsigned long)entries.count, SFSizeStr(total)];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UIAlertController *a = [UIAlertController alertControllerWithTitle:full.lastPathComponent message:msg preferredStyle:UIAlertControllerStyleAlert];
+            [a addAction:[UIAlertAction actionWithTitle:@"Giải nén ra thư mục cùng cấp" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+                [self extractItem:full];
+            }]];
+            [a addAction:[UIAlertAction actionWithTitle:@"Chia sẻ" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+                [self shareItems:@[full]];
+            }]];
+            [a addAction:[UIAlertAction actionWithTitle:@"Đóng" style:UIAlertActionStyleCancel handler:nil]];
+            [self presentViewController:a animated:YES completion:nil];
+        });
+    });
 }
 - (void)openItem:(NSString *)name {
     NSString *full = [self full:name];
@@ -510,6 +637,7 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
         return;
     }
     NSString *ext = name.pathExtension.lowercaseString;
+    if ([@[@"ipa", @"zip"] containsObject:ext]) { [self showArchiveInfo:full]; return; }
     if ([@[@"txt", @"plist", @"json", @"xml", @"log", @"md", @"strings", @"html", @"js", @"css"] containsObject:ext]) {
         SFEditorVC *e = [[SFEditorVC alloc] init]; e.path = full;
         [self.navigationController pushViewController:e animated:YES];
