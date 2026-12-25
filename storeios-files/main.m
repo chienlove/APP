@@ -1,4 +1,4 @@
-// StoreiOS Files 1.0 — trình quản lý tập tin kiểu Filza cho máy không jailbreak.
+// StoreiOS Files 1.1 — trình quản lý tập tin kiểu Filza cho máy không jailbreak.
 // Giao diện và luồng quản lý tập tin viết mới hoàn toàn.
 // Chỉ tái dùng tầng truy cập hotd0g (WQHotdog) từ kolbicz/WQFiles, GPL-3.0.
 // Không có chức năng quét dọn rác / dọn bộ nhớ đệm / xóa dữ liệu ứng dụng.
@@ -25,6 +25,10 @@ NSString *WQLocalizedFormat(NSString *key, ...) {
 }
 
 static UIColor *SFAccent(void) { return [UIColor colorWithRed:0.05 green:0.45 blue:0.95 alpha:1]; }
+static NSString *SFDateStr(NSDate *d) {
+    if (!d || d.timeIntervalSince1970 < 315532800) return @"";
+    return [NSDateFormatter localizedStringFromDate:d dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle];
+}
 static NSString *SFDocuments(void) {
     return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
 }
@@ -237,7 +241,7 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
 
 @implementation SFBrowserVC {
     UITableView *_table; UICollectionView *_grid;
-    UIScrollView *_crumbs; UISearchBar *_search; UIView *_sortBar;
+    UIScrollView *_crumbs; UISearchBar *_search; UIView *_sortBar; NSMutableArray<UIButton *> *_sortButtons; UIButton *_modeButton;
     NSArray<NSString *> *_names; NSArray<NSString *> *_shown;
     NSInteger _sort; BOOL _gridMode; BOOL _showHidden;
     NSMutableArray<NSString *> *_clip; BOOL _clipCut;
@@ -266,15 +270,16 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
     sortBar.backgroundColor = [UIColor systemBackgroundColor];
     [self.view addSubview:sortBar];
     NSArray *titles = @[@"Tên", @"Ngày", @"Dung lượng"];
+    _sortButtons = [NSMutableArray array];
     for (NSInteger i = 0; i < 3; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-        b.frame = CGRectMake(12 + i * 110, 2, 104, 32);
+        b.titleLabel.font = [UIFont systemFontOfSize:15];
+        b.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
         [b setTitle:[NSString stringWithFormat:@"⇅ %@", titles[i]] forState:UIControlStateNormal];
         b.tag = i; [b addTarget:self action:@selector(sortTap:) forControlEvents:UIControlEventTouchUpInside];
-        [sortBar addSubview:b];
+        [sortBar addSubview:b]; [_sortButtons addObject:b];
     }
-    UIButton *mode = [UIButton buttonWithType:UIButtonTypeSystem];
-    mode.frame = CGRectMake(self.view.bounds.size.width - 52, 2, 44, 32);
+    UIButton *mode = [UIButton buttonWithType:UIButtonTypeSystem]; _modeButton = mode;
     mode.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
     [mode setImage:[UIImage systemImageNamed:@"square.grid.2x2"] forState:UIControlStateNormal];
     [mode addTarget:self action:@selector(modeTap:) forControlEvents:UIControlEventTouchUpInside];
@@ -316,9 +321,18 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
     _crumbs.frame = CGRectMake(0, top, w, 36);
     _search.frame = CGRectMake(0, top + 36, w, 48);
     _sortBar.frame = CGRectMake(0, top + 84, w, 36);
-    CGRect body = CGRectMake(0, top + 120, w, h - top - 120);
+    _modeButton.frame = CGRectMake(w - 48, 2, 40, 32);
+    CGFloat bw = (w - 48 - 16) / 3.0;
+    for (NSInteger i = 0; i < _sortButtons.count; i++)
+        _sortButtons[i].frame = CGRectMake(12 + i * bw, 2, bw - 6, 32);
+    CGFloat bottom = self.view.safeAreaInsets.bottom;
+    CGRect body = CGRectMake(0, top + 120, w, h - top - 120 - bottom);
     _table.frame = body;
     _grid.frame = body;
+    _table.contentInset = UIEdgeInsetsMake(0, 0, 12, 0);
+    _table.verticalScrollIndicatorInsets = _table.contentInset;
+    _grid.contentInset = UIEdgeInsetsMake(0, 0, 12, 0);
+    _grid.verticalScrollIndicatorInsets = _grid.contentInset;
 }
 - (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self buildCrumbs]; }
 - (void)buildCrumbs {
@@ -454,10 +468,10 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
         if (label) return label;
     }
     NSDictionary *at = SFAttrs(full);
-    NSDate *d = at[NSFileModificationDate];
-    NSString *ds = d ? [NSDateFormatter localizedStringFromDate:d dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle] : @"";
+    NSString *ds = SFDateStr(at[NSFileModificationDate]);
     if (SFIsDir(full)) return ds;
-    return [NSString stringWithFormat:@"%@ · %@", SFSizeStr([at[NSFileSize] unsignedLongLongValue]), ds];
+    NSString *size = SFSizeStr([at[NSFileSize] unsignedLongLongValue]);
+    return ds.length ? [NSString stringWithFormat:@"%@ · %@", size, ds] : size;
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return _shown.count; }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
@@ -480,7 +494,7 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
     NSString *msg = [NSString stringWithFormat:@"Đường dẫn:\n%@\n\nLoại: %@\nDung lượng: %@\nSửa đổi: %@\nQuyền: %@",
         full, SFIsDir(full) ? @"Thư mục" : @"Tập tin",
         SFSizeStr([at[NSFileSize] unsignedLongLongValue]),
-        at[NSFileModificationDate] ? [NSDateFormatter localizedStringFromDate:at[NSFileModificationDate] dateStyle:NSDateFormatterMediumStyle timeStyle:NSDateFormatterMediumStyle] : @"—",
+        SFDateStr(at[NSFileModificationDate]).length ? SFDateStr(at[NSFileModificationDate]) : @"—",
         at[NSFilePosixPermissions] ?: @"—"];
     UIAlertController *a = [UIAlertController alertControllerWithTitle:full.lastPathComponent message:msg preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Sao chép đường dẫn" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
@@ -786,7 +800,7 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
         [sw addTarget:self action:@selector(hiddenSwitch:) forControlEvents:UIControlEventValueChanged];
         c.accessoryView = sw;
     } else if (ip.row == 0) {
-        c.textLabel.text = @"StoreiOS Files 1.0";
+        c.textLabel.text = @"StoreiOS Files 1.1";
         c.detailTextLabel.text = @"Quản lý tập tin kiểu Filza cho máy không jailbreak. Không có quét dọn rác.";
     } else if (ip.row == 1) {
         c.textLabel.text = @"Giới hạn thật";
