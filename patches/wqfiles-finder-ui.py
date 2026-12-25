@@ -200,6 +200,8 @@ patch("main.m", [
         next = _cacheCleaner;""",
      """    } else if (indexPath.row == 1) {
         next = [WQFavoritesViewController new];"""),
+    ("""static void wq_toggle_cache_cleaner_target(UIViewController *host, NSString *path, BOOL isDir)""",
+     """static void __attribute__((unused)) wq_toggle_cache_cleaner_target(UIViewController *host, NSString *path, BOOL isDir)"""),
     ("""        // Inside an app's data container: let the Cache Cleaner empty this
         // folder or delete this file on request.
         if (!current.isLink && (current.isDir || current.isRegular) && WQCacheCustomRelativeForPath(current.path, NULL)) {
