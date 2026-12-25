@@ -28,7 +28,7 @@ all:
 	echo "::notice::stage preview-sim"; \
 	mkdir -p simapp/StoreiOSFiles.app; cp -R Payload/StoreiOSFiles.app/. simapp/StoreiOSFiles.app/; \
 	SSDK=$$(xcrun --sdk iphonesimulator --show-sdk-path); \
-	clang -arch arm64 -isysroot $$SSDK -mios-simulator-version-min=15.0 -fobjc-arc -O2 -Wno-deprecated-declarations -Isrc src/main.m src/WQHotdog.m -framework UIKit -framework Foundation -framework UniformTypeIdentifiers -framework Security -lz -o simapp/StoreiOSFiles.app/StoreiOSFiles || echo '::warning::sim compile failed'; \
+	clang -arch x86_64 -isysroot $$SSDK -mios-simulator-version-min=15.0 -fobjc-arc -O2 -Wno-deprecated-declarations -Isrc src/main.m src/WQHotdog.m -framework UIKit -framework Foundation -framework UniformTypeIdentifiers -framework Security -lz -o simapp/StoreiOSFiles.app/StoreiOSFiles || echo '::warning::sim compile failed'; \
 	DEV=$$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'); echo "sim device $$DEV"; \
 	if [ -n "$$DEV" ]; then xcrun simctl boot $$DEV || true; xcrun simctl bootstatus $$DEV -b || true; xcrun simctl install $$DEV simapp/StoreiOSFiles.app || true; xcrun simctl launch $$DEV net.storeios.files || true; sleep 4; xcrun simctl io $$DEV screenshot preview.png || true; fi; \
 	ls -lh APP.ipa preview.png 2>/dev/null || ls -lh APP.ipa; shasum -a 256 APP.ipa; \
