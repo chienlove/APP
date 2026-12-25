@@ -177,6 +177,44 @@ patch("main.m", [
     appearance.largeTitleTextAttributes = @{NSFontAttributeName: [UIFont systemFontOfSize:32 weight:UIFontWeightBold]};
     appearance.titleTextAttributes = @{NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightBold]};"""),
 
+    # Filza direction: no cleanup anywhere in the interface. The Clean tab
+    # and tool card become Favorites; the cache-cleaner menu entry is gone.
+    ("""        @[@"Cache Cleaner", @"sparkles", @"mint", @"Library/Caches"],""",
+     """        @[@"Favorites", @"star.fill", @"sky", @"Favorites"],"""),
+    ("""        case 2: return [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Clean") image:[UIImage systemImageNamed:@"sparkles"] tag:2];""",
+     """        case 2: return [[UITabBarItem alloc] initWithTitle:WQLocalizedNullable(@"Favorites") image:[UIImage systemImageNamed:@"star.fill"] tag:2];"""),
+    ("""        case 2: return [WQCacheCleanerViewController new];
+        case 3: return [WQPrismVaultViewController new];""",
+     """        case 2: return [WQFavoritesViewController new];
+        case 3: return [WQPrismVaultViewController new];"""),
+    ("""    else if (index == 2) [self.navigationController pushViewController:[WQCacheCleanerViewController new] animated:YES];""",
+     """    else if (index == 2) [self.navigationController pushViewController:[WQFavoritesViewController new] animated:YES];"""),
+    ("""    if ([screen isEqualToString:@"clean"]) return [WQCacheCleanerViewController new];""",
+     """    if ([screen isEqualToString:@"clean"]) return [WQFavoritesViewController new];"""),
+    ("""        cleanNav.tabBarItem.title = WQLocalizedNullable(@"Clean");""",
+     """        cleanNav.tabBarItem.title = WQLocalizedNullable(@"Favorites");"""),
+    ("""        NSArray *tools = @[@[@"Apps", @"square.grid.3x3"], @[@"Cache Cleaner", @"trash"], @[@"Go to Path…", @"arrow.right.circle"],""",
+     """        NSArray *tools = @[@[@"Apps", @"square.grid.3x3"], @[@"Favorites", @"star"], @[@"Go to Path…", @"arrow.right.circle"],"""),
+    ("""    } else if (indexPath.row == 1) {
+        if (!_cacheCleaner || _cacheCleaner.parentViewController) _cacheCleaner = [WQCacheCleanerViewController new];
+        next = _cacheCleaner;""",
+     """    } else if (indexPath.row == 1) {
+        next = [WQFavoritesViewController new];"""),
+    ("""        // Inside an app's data container: let the Cache Cleaner empty this
+        // folder or delete this file on request.
+        if (!current.isLink && (current.isDir || current.isRegular) && WQCacheCustomRelativeForPath(current.path, NULL)) {
+            NSDictionary *existing = wq_cache_custom_target_for_path(current.path);
+            UIAction *cleaner = [UIAction actionWithTitle:WQLocalizedNullable(existing ? @"Remove from Cache Cleaner" : @"Add to Cache Cleaner")
+                                                    image:[UIImage systemImageNamed:existing ? @"minus.circle" : @"sparkles"] identifier:nil
+                                                  handler:^(UIAction *__unused a) {
+                WQItem *latest = currentItem();
+                if (latest && weakSelf) wq_toggle_cache_cleaner_target(weakSelf, latest.path, latest.isDir);
+            }];
+            [actions addObject:cleaner];
+        }
+""",
+     """"""),
+
     # One-time migration: existing installs switch to the Finder card layout.
     ("""        // Before anything else writes a setting or the crash folder.
         wq_apply_new_install_defaults(""",
@@ -190,5 +228,23 @@ patch("main.m", [
         // Before anything else writes a setting or the crash folder.
         wq_apply_new_install_defaults("""),
 ])
+
+patch("WQApps.m", [
+    ("""    if (wq_deleting_allowed()) {
+        [sheet addAction:wq_alert_action(@"Clear Data…", UIAlertActionStyleDestructive, ^(UIAlertAction *__unused a) {
+            [self confirmClear:app];
+        })];
+    }
+""",
+     """"""),
+])
+
+# Settings copy and saved-window titles no longer mention cleaning.
+p = root / "main.m"
+s = p.read_text()
+s = s.replace("no Clear Data in Apps and no cleaning in the Cache Cleaner. ", "")
+s = s.replace('[screen isEqualToString:@"clean"] ? @"Cache Cleaner"',
+              '[screen isEqualToString:@"clean"] ? @"Favorites"')
+p.write_text(s)
 
 print("wqfiles-finder-ui patch applied")

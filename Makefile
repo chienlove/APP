@@ -1,4 +1,4 @@
-# WQFiles 0.9.92 Finder UI build 2026-12-25 (GPL-3.0; IPA extract/pack + Finder redesign)
+# WQFiles 0.9.92 Finder UI build v2 2026-12-25 (GPL-3.0; Filza-style, no cleanup)
 all:
 	set -euo pipefail; \
 	echo "::notice::stage xcode"; xcodebuild -version; \
