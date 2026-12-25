@@ -284,7 +284,7 @@ static int SFInstallFD = -1;
 static NSString *SFInstallPath = nil;
 static NSString *SFInstallToken = nil;
 static NSInteger SFInstallPort = 0;
-static UIBackgroundTaskIdentifier SFInstallBG = UIBackgroundTaskInvalid;
+static UIBackgroundTaskIdentifier SFInstallBG = NSUIntegerMax;
 static NSDate *SFInstallDeadline = nil;
 static BOOL SFInstallServedFull = NO;
 
