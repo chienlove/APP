@@ -1,0 +1,847 @@
+// StoreiOS Files 1.0 — trình quản lý tập tin kiểu Filza cho máy không jailbreak.
+// Giao diện và luồng quản lý tập tin viết mới hoàn toàn.
+// Chỉ tái dùng tầng truy cập hotd0g (WQHotdog) từ kolbicz/WQFiles, GPL-3.0.
+// Không có chức năng quét dọn rác / dọn bộ nhớ đệm / xóa dữ liệu ứng dụng.
+#import <UIKit/UIKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+#import <sys/stat.h>
+#import <zlib.h>
+#import <objc/runtime.h>
+#import "WQHotdog.h"
+
+// ---- Cầu nối cho WQHotdog (nó cần wq_log + bản địa hóa) ----
+void wq_log(NSString *format, ...) {
+    va_list ap; va_start(ap, format);
+    NSString *s = [[NSString alloc] initWithFormat:format arguments:ap];
+    va_end(ap);
+    NSLog(@"[hotd0g] %@", s);
+}
+NSString *WQLocalized(NSString *key) { return key; }
+NSString *WQLocalizedFormat(NSString *key, ...) {
+    va_list ap; va_start(ap, key);
+    NSString *s = [[NSString alloc] initWithFormat:key arguments:ap];
+    va_end(ap);
+    return s;
+}
+
+static UIColor *SFAccent(void) { return [UIColor colorWithRed:0.05 green:0.45 blue:0.95 alpha:1]; }
+static NSString *SFDocuments(void) {
+    return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+}
+static void SFGrant(NSString *path) {
+    static NSMutableSet *granted;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ granted = [NSMutableSet set]; });
+    if (!path.length || [granted containsObject:path]) return;
+    NSString *p = [path hasPrefix:@"/var/"] ? [@"/private" stringByAppendingString:path] : path;
+    if (wq_hotdog_supports(p)) {
+        int64_t h = wq_hotdog_token(p);
+        if (h >= 0) [granted addObject:path];
+        NSString *parent = p.stringByDeletingLastPathComponent;
+        if (wq_hotdog_supports(parent)) wq_hotdog_token(parent);
+    }
+}
+static NSArray<NSString *> *SFListNames(NSString *path, NSError **err) {
+    SFGrant(path);
+    NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:path error:err];
+    if (names) return names;
+    NSString *p = [path hasPrefix:@"/var/"] ? [@"/private" stringByAppendingString:path] : path;
+    NSArray *full = wq_hotdog_list_dir(p);
+    if (full) {
+        NSMutableArray *out = [NSMutableArray array];
+        for (NSString *f in full) [out addObject:f.lastPathComponent];
+        if (err) *err = nil;
+        return out;
+    }
+    return nil;
+}
+static BOOL SFIsDir(NSString *path) {
+    struct stat st;
+    if (lstat(path.fileSystemRepresentation, &st) != 0) { SFGrant(path); if (lstat(path.fileSystemRepresentation, &st) != 0) return NO; }
+    if (S_ISLNK(st.st_mode)) {
+        BOOL d = NO; [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&d]; return d;
+    }
+    return S_ISDIR(st.st_mode);
+}
+static NSDictionary *SFAttrs(NSString *path) {
+    SFGrant(path.stringByDeletingLastPathComponent);
+    return [[NSFileManager defaultManager] attributesOfItemAtPath:path error:nil] ?: @{};
+}
+static NSString *SFSizeStr(unsigned long long n) {
+    return [NSByteCountFormatter stringFromByteCount:(long long)n countStyle:NSByteCountFormatterCountStyleFile];
+}
+static NSString *SFContainerLabel(NSString *path) {
+    NSString *meta = [path stringByAppendingPathComponent:@".com.apple.mobile_container_manager.metadata.plist"];
+    SFGrant(path);
+    NSDictionary *d = [NSDictionary dictionaryWithContentsOfFile:meta];
+    return d[@"MCMMetadataIdentifier"];
+}
+static NSMutableArray *SFStore(NSString *key) {
+    NSArray *a = [[NSUserDefaults standardUserDefaults] arrayForKey:key];
+    return a ? [a mutableCopy] : [NSMutableArray array];
+}
+static void SFSaveStore(NSString *key, NSArray *a) {
+    [[NSUserDefaults standardUserDefaults] setObject:a forKey:key];
+}
+static void SFAddHistory(NSString *path) {
+    NSMutableArray *h = SFStore(@"history");
+    [h removeObject:path]; [h insertObject:path atIndex:0];
+    while (h.count > 100) [h removeLastObject];
+    SFSaveStore(@"history", h);
+}
+
+// ---- ZIP / IPA (zlib) ----
+static uint32_t SFRead32(const uint8_t *p) { return p[0] | (p[1]<<8) | (p[2]<<16) | ((uint32_t)p[3]<<24); }
+static uint16_t SFRead16(const uint8_t *p) { return p[0] | (p[1]<<8); }
+static BOOL SFExtractZip(NSString *zipPath, NSString *destDir, NSString **errOut) {
+    SFGrant(zipPath.stringByDeletingLastPathComponent);
+    NSData *data = [NSData dataWithContentsOfFile:zipPath];
+    if (!data) { *errOut = @"Không đọc được tập tin nén."; return NO; }
+    const uint8_t *b = data.bytes; NSUInteger len = data.length, off = 0;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm createDirectoryAtPath:destDir withIntermediateDirectories:YES attributes:nil error:nil];
+    BOOL any = NO;
+    while (off + 30 <= len && SFRead32(b+off) == 0x04034b50) {
+        uint16_t method = SFRead16(b+off+8);
+        uint32_t csize = SFRead32(b+off+18), usize = SFRead32(b+off+22);
+        uint16_t nlen = SFRead16(b+off+26), elen = SFRead16(b+off+28);
+        if (off + 30 + nlen + elen > len) break;
+        NSString *name = [[NSString alloc] initWithBytes:b+off+30 length:nlen encoding:NSUTF8StringEncoding];
+        NSUInteger dataOff = off + 30 + nlen + elen;
+        if (dataOff + csize > len) break;
+        // Chặn path traversal
+        if (name.length && ![name containsString:@".."]) {
+            NSString *target = [destDir stringByAppendingPathComponent:name];
+            if ([name hasSuffix:@"/"]) {
+                [fm createDirectoryAtPath:target withIntermediateDirectories:YES attributes:nil error:nil];
+            } else {
+                [fm createDirectoryAtPath:target.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
+                NSData *out = nil;
+                if (method == 0) {
+                    out = [NSData dataWithBytes:b+dataOff length:csize];
+                } else if (method == 8) {
+                    NSMutableData *buf = [NSMutableData dataWithLength:usize];
+                    z_stream zs = {0};
+                    zs.next_in = (Bytef *)(b+dataOff); zs.avail_in = csize;
+                    zs.next_out = buf.mutableBytes; zs.avail_out = (uInt)usize;
+                    if (inflateInit2(&zs, -15) == Z_OK) {
+                        int r = inflate(&zs, Z_FINISH);
+                        inflateEnd(&zs);
+                        if (r == Z_STREAM_END || r == Z_OK) { buf.length = zs.total_out; out = buf; }
+                    }
+                }
+                if (out) { [out writeToFile:target atomically:NO]; any = YES; }
+            }
+        }
+        off = dataOff + csize;
+    }
+    if (!any) { *errOut = @"Không giải nén được (định dạng không hỗ trợ hoặc tập tin hỏng)."; return NO; }
+    return YES;
+}
+static void SFAppend16(NSMutableData *d, uint16_t v) { uint8_t p[2] = {v & 0xff, v >> 8}; [d appendBytes:p length:2]; }
+static void SFAppend32(NSMutableData *d, uint32_t v) { uint8_t p[4] = {v & 0xff, (v>>8)&0xff, (v>>16)&0xff, (v>>24)&0xff}; [d appendBytes:p length:4]; }
+static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *zipPath, NSString **errOut) {
+    // Thu thập tập tin đệ quy, đường dẫn trong zip tương đối với baseDir
+    NSMutableArray<NSString *> *files = [NSMutableArray array];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    for (NSString *item in items) {
+        SFGrant(item.stringByDeletingLastPathComponent);
+        if (SFIsDir(item)) {
+            NSDirectoryEnumerator *en = [fm enumeratorAtPath:item];
+            NSString *rel;
+            while ((rel = [en nextObject])) {
+                NSString *full = [item stringByAppendingPathComponent:rel];
+                if (!SFIsDir(full)) [files addObject:full];
+            }
+        } else [files addObject:item];
+    }
+    if (!files.count) { *errOut = @"Không có tập tin nào để đóng gói."; return NO; }
+    NSMutableData *zip = [NSMutableData data];
+    NSMutableData *central = [NSMutableData data];
+    NSUInteger count = 0;
+    for (NSString *full in files) {
+        SFGrant(full.stringByDeletingLastPathComponent);
+        NSData *data = [NSData dataWithContentsOfFile:full];
+        if (!data) continue;
+        NSString *rel = [full hasPrefix:baseDir] ? [full substringFromIndex:baseDir.length] : full.lastPathComponent;
+        while ([rel hasPrefix:@"/"]) rel = [rel substringFromIndex:1];
+        NSData *nameData = [rel dataUsingEncoding:NSUTF8StringEncoding];
+        uint32_t crc = (uint32_t)crc32(crc32(0, Z_NULL, 0), data.bytes, (uInt)data.length);
+        NSUInteger localOff = zip.length;
+        SFAppend32(zip, 0x04034b50); SFAppend16(zip, 20); SFAppend16(zip, 0x0800);
+        SFAppend16(zip, 0); SFAppend16(zip, 0); SFAppend16(zip, 0x21);
+        SFAppend32(zip, crc); SFAppend32(zip, (uint32_t)data.length); SFAppend32(zip, (uint32_t)data.length);
+        SFAppend16(zip, (uint16_t)nameData.length); SFAppend16(zip, 0);
+        [zip appendData:nameData]; [zip appendData:data];
+        SFAppend32(central, 0x02014b50); SFAppend16(central, 20); SFAppend16(central, 20);
+        SFAppend16(central, 0x0800); SFAppend16(central, 0); SFAppend16(central, 0); SFAppend16(central, 0x21);
+        SFAppend32(central, crc); SFAppend32(central, (uint32_t)data.length); SFAppend32(central, (uint32_t)data.length);
+        SFAppend16(central, (uint16_t)nameData.length);
+        SFAppend16(central, 0); SFAppend16(central, 0); SFAppend16(central, 0); SFAppend16(central, 0);
+        SFAppend32(central, 0); SFAppend32(central, (uint32_t)localOff);
+        [central appendData:nameData];
+        count++;
+    }
+    NSUInteger centralOff = zip.length;
+    [zip appendData:central];
+    SFAppend32(zip, 0x06054b50); SFAppend16(zip, 0); SFAppend16(zip, 0);
+    SFAppend16(zip, (uint16_t)count); SFAppend16(zip, (uint16_t)count);
+    SFAppend32(zip, (uint32_t)central.length); SFAppend32(zip, (uint32_t)centralOff); SFAppend16(zip, 0);
+    SFGrant(zipPath.stringByDeletingLastPathComponent);
+    if (![zip writeToFile:zipPath atomically:NO]) { *errOut = @"Không ghi được tập tin đóng gói."; return NO; }
+    return YES;
+}
+
+@interface SFEditorVC : UIViewController
+@property (nonatomic, copy) NSString *path;
+@end
+@implementation SFEditorVC { UITextView *_tv; }
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = self.path.lastPathComponent;
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
+    _tv = [[UITextView alloc] initWithFrame:self.view.bounds];
+    _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _tv.font = [UIFont monospacedSystemFontOfSize:13 weight:UIFontWeightRegular];
+    _tv.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    _tv.autocorrectionType = UITextAutocorrectionTypeNo;
+    [self.view addSubview:_tv];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Lưu" style:UIBarButtonItemStyleDone target:self action:@selector(save)];
+    SFGrant(self.path.stringByDeletingLastPathComponent);
+    NSString *ext = self.path.pathExtension.lowercaseString;
+    if ([ext isEqualToString:@"plist"]) {
+        id obj = [NSPropertyListSerialization propertyListWithData:[NSData dataWithContentsOfFile:self.path] options:0 format:nil error:nil];
+        if (obj) {
+            NSData *xml = [NSPropertyListSerialization dataWithPropertyList:obj format:NSPropertyListXMLFormat_v1_0 options:0 error:nil];
+            _tv.text = [[NSString alloc] initWithData:xml encoding:NSUTF8StringEncoding];
+            return;
+        }
+    }
+    _tv.text = [NSString stringWithContentsOfFile:self.path encoding:NSUTF8StringEncoding error:nil] ?: @"(Không đọc được dạng văn bản)";
+}
+- (void)save {
+    SFGrant(self.path.stringByDeletingLastPathComponent);
+    NSError *e = nil;
+    BOOL ok = [_tv.text writeToFile:self.path atomically:NO encoding:NSUTF8StringEncoding error:&e];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:ok ? @"Đã lưu" : @"Không lưu được"
+        message:ok ? nil : (e.localizedDescription ?: @"iOS từ chối ghi tập tin này (không có quyền root).")
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+@end
+
+@interface SFBrowserVC : UIViewController <UITableViewDataSource, UITableViewDelegate, UICollectionViewDataSource, UICollectionViewDelegate, UISearchBarDelegate>
+@property (nonatomic, copy) NSString *path;
+@end
+
+@implementation SFBrowserVC {
+    UITableView *_table; UICollectionView *_grid;
+    UIScrollView *_crumbs; UISearchBar *_search;
+    NSArray<NSString *> *_names; NSArray<NSString *> *_shown;
+    NSInteger _sort; BOOL _gridMode; BOOL _showHidden;
+    NSMutableArray<NSString *> *_clip; BOOL _clipCut;
+}
+- (instancetype)initWithPath:(NSString *)path {
+    if ((self = [super init])) { _path = [path copy]; _clip = [NSMutableArray array]; }
+    return self;
+}
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = [UIColor systemBackgroundColor];
+    _showHidden = [[NSUserDefaults standardUserDefaults] boolForKey:@"showHidden"];
+    CGFloat top = 0;
+    _crumbs = [[UIScrollView alloc] initWithFrame:CGRectMake(0, top, self.view.bounds.size.width, 36)];
+    _crumbs.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _crumbs.showsHorizontalScrollIndicator = NO;
+    _crumbs.backgroundColor = [UIColor secondarySystemBackgroundColor];
+    [self.view addSubview:_crumbs];
+    _search = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 36, self.view.bounds.size.width, 48)];
+    _search.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _search.placeholder = @"Tìm trong thư mục";
+    _search.delegate = self;
+    [self.view addSubview:_search];
+    UIView *sortBar = [[UIView alloc] initWithFrame:CGRectMake(0, 84, self.view.bounds.size.width, 36)];
+    sortBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    sortBar.backgroundColor = [UIColor systemBackgroundColor];
+    [self.view addSubview:sortBar];
+    NSArray *titles = @[@"Tên", @"Ngày", @"Dung lượng"];
+    for (NSInteger i = 0; i < 3; i++) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        b.frame = CGRectMake(12 + i * 110, 2, 104, 32);
+        [b setTitle:[NSString stringWithFormat:@"⇅ %@", titles[i]] forState:UIControlStateNormal];
+        b.tag = i; [b addTarget:self action:@selector(sortTap:) forControlEvents:UIControlEventTouchUpInside];
+        [sortBar addSubview:b];
+    }
+    UIButton *mode = [UIButton buttonWithType:UIButtonTypeSystem];
+    mode.frame = CGRectMake(self.view.bounds.size.width - 52, 2, 44, 32);
+    mode.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    [mode setImage:[UIImage systemImageNamed:@"square.grid.2x2"] forState:UIControlStateNormal];
+    [mode addTarget:self action:@selector(modeTap:) forControlEvents:UIControlEventTouchUpInside];
+    [sortBar addSubview:mode];
+    CGRect body = CGRectMake(0, 120, self.view.bounds.size.width, self.view.bounds.size.height - 120);
+    _table = [[UITableView alloc] initWithFrame:body style:UITableViewStylePlain];
+    _table.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _table.dataSource = self; _table.delegate = self;
+    _table.allowsMultipleSelectionDuringEditing = YES;
+    _table.rowHeight = 52;
+    [self.view addSubview:_table];
+    UICollectionViewFlowLayout *fl = [[UICollectionViewFlowLayout alloc] init];
+    fl.itemSize = CGSizeMake(84, 96); fl.minimumInteritemSpacing = 8; fl.minimumLineSpacing = 12;
+    fl.sectionInset = UIEdgeInsetsMake(12, 12, 12, 12);
+    _grid = [[UICollectionView alloc] initWithFrame:body collectionViewLayout:fl];
+    _grid.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _grid.backgroundColor = [UIColor systemBackgroundColor];
+    _grid.dataSource = self; _grid.delegate = self;
+    [_grid registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+    _grid.hidden = YES;
+    [self.view addSubview:_grid];
+    self.navigationItem.rightBarButtonItems = @[
+        [[UIBarButtonItem alloc] initWithTitle:@"Sửa" style:UIBarButtonItemStylePlain target:self action:@selector(editTap)],
+        [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(addTap)],
+    ];
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"folder"]
+        style:UIBarButtonItemStylePlain target:self action:@selector(rootsTap)];
+    UIRefreshControl *rc = [[UIRefreshControl alloc] init];
+    [rc addTarget:self action:@selector(reload) forControlEvents:UIControlEventValueChanged];
+    _table.refreshControl = rc;
+    [self reload];
+}
+- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self buildCrumbs]; }
+- (void)buildCrumbs {
+    for (UIView *v in _crumbs.subviews) [v removeFromSuperview];
+    NSArray *parts = [self.path componentsSeparatedByString:@"/"];
+    NSMutableString *acc = [NSMutableString string];
+    CGFloat x = 8;
+    NSMutableArray *crumbs = [NSMutableArray arrayWithObject:@[@"/", @"/"]];
+    for (NSString *p in parts) {
+        if (!p.length) continue;
+        [acc appendFormat:@"/%@", p];
+        [crumbs addObject:@[p, [acc copy]]];
+    }
+    for (NSArray *c in crumbs) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+        [b setTitle:c[0] forState:UIControlStateNormal];
+        b.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+        [b sizeToFit];
+        b.frame = CGRectMake(x, 4, b.frame.size.width + 10, 28);
+        objc_setAssociatedObject(b, "p", c[1], OBJC_ASSOCIATION_COPY_NONATOMIC);
+        [b addTarget:self action:@selector(crumbTap:) forControlEvents:UIControlEventTouchUpInside];
+        [_crumbs addSubview:b];
+        x += b.frame.size.width;
+        UILabel *sep = [[UILabel alloc] initWithFrame:CGRectMake(x, 4, 14, 28)];
+        sep.text = @"/"; sep.textColor = [UIColor secondaryLabelColor];
+        [_crumbs addSubview:sep];
+        x += 14;
+    }
+    _crumbs.contentSize = CGSizeMake(x + 8, 36);
+    [_crumbs setContentOffset:CGPointMake(MAX(0, x - _crumbs.bounds.size.width), 0) animated:NO];
+    self.title = self.path.lastPathComponent.length ? self.path.lastPathComponent : @"/";
+}
+- (void)crumbTap:(UIButton *)b {
+    NSString *p = objc_getAssociatedObject(b, "p");
+    if (![p isEqualToString:self.path])
+        [self.navigationController pushViewController:[[SFBrowserVC alloc] initWithPath:p] animated:YES];
+}
+- (void)rootsTap {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Đi tới" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    NSArray *roots = @[
+        @[@"/ (gốc)", @"/"],
+        @[@"Dữ liệu ứng dụng", @"/private/var/mobile/Containers/Data/Application"],
+        @[@"Thư viện ứng dụng", @"/private/var/mobile/Containers/Bundle/Application"],
+        @[@"Media", @"/private/var/mobile/Media"],
+        @[@"mobile", @"/private/var/mobile"],
+        @[@"Tài liệu của StoreiOS Files", SFDocuments()],
+    ];
+    for (NSArray *r in roots) {
+        [a addAction:[UIAlertAction actionWithTitle:r[0] style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+            [self.navigationController pushViewController:[[SFBrowserVC alloc] initWithPath:r[1]] animated:YES];
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    a.popoverPresentationController.barButtonItem = self.navigationItem.leftBarButtonItem;
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)reload {
+    [_table.refreshControl endRefreshing];
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSError *e = nil;
+        NSArray *names = SFListNames(self.path, &e);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!names) {
+                self->_names = @[]; self->_shown = @[];
+                [self->_table reloadData]; [self->_grid reloadData];
+                [self alert:@"Không mở được thư mục"
+                    msg:[NSString stringWithFormat:@"%@\n\nTrên iOS 18 cần thiết lập cục bộ hotd0g một lần trong tab Cài đặt. Một số thư mục hệ thống iOS không cho mở vì ứng dụng không có quyền root.",
+                        e.localizedDescription ?: wq_hotdog_status()]];
+                return;
+            }
+            NSMutableArray *m = [NSMutableArray array];
+            for (NSString *n in names) if (self->_showHidden || ![n hasPrefix:@"."]) [m addObject:n];
+            self->_names = m;
+            [self applySortFilter];
+            SFAddHistory(self.path);
+        });
+    });
+}
+- (void)applySortFilter {
+    NSString *q = _search.text ?: @"";
+    NSMutableArray *m = [NSMutableArray array];
+    for (NSString *n in _names) if (!q.length || [n localizedCaseInsensitiveContainsString:q]) [m addObject:n];
+    NSString *base = self.path;
+    [m sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        BOOL da = SFIsDir([base stringByAppendingPathComponent:a]);
+        BOOL db = SFIsDir([base stringByAppendingPathComponent:b]);
+        if (da != db) return da ? NSOrderedAscending : NSOrderedDescending;
+        if (self->_sort == 1) {
+            NSDate *ta = SFAttrs([base stringByAppendingPathComponent:a])[NSFileModificationDate] ?: [NSDate distantPast];
+            NSDate *tb = SFAttrs([base stringByAppendingPathComponent:b])[NSFileModificationDate] ?: [NSDate distantPast];
+            return [tb compare:ta];
+        }
+        if (self->_sort == 2) {
+            unsigned long long sa = [SFAttrs([base stringByAppendingPathComponent:a])[NSFileSize] unsignedLongLongValue];
+            unsigned long long sb = [SFAttrs([base stringByAppendingPathComponent:b])[NSFileSize] unsignedLongLongValue];
+            return sa > sb ? NSOrderedAscending : (sa < sb ? NSOrderedDescending : NSOrderedSame);
+        }
+        return [a localizedStandardCompare:b];
+    }];
+    _shown = m;
+    [_table reloadData]; [_grid reloadData];
+}
+- (void)sortTap:(UIButton *)b { _sort = b.tag; [self applySortFilter]; }
+- (void)modeTap:(UIButton *)b {
+    _gridMode = !_gridMode;
+    _table.hidden = _gridMode; _grid.hidden = !_gridMode;
+    [b setImage:[UIImage systemImageNamed:_gridMode ? @"list.bullet" : @"square.grid.2x2"] forState:UIControlStateNormal];
+}
+- (void)searchBar:(UISearchBar *)sb textDidChange:(NSString *)t { [self applySortFilter]; }
+- (void)alert:(NSString *)t msg:(NSString *)m {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:t message:m preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (NSString *)full:(NSString *)name { return [self.path stringByAppendingPathComponent:name]; }
+- (UIImage *)iconFor:(NSString *)name {
+    NSString *ext = name.pathExtension.lowercaseString;
+    NSString *sym = @"doc";
+    if (SFIsDir([self full:name])) sym = @"folder.fill";
+    else if ([@[@"ipa", @"zip"] containsObject:ext]) sym = @"archivebox.fill";
+    else if ([@[@"png", @"jpg", @"jpeg", @"heic", @"gif"] containsObject:ext]) sym = @"photo.fill";
+    else if ([@[@"mp4", @"mov", @"m4v"] containsObject:ext]) sym = @"film.fill";
+    else if ([@[@"mp3", @"m4a", @"wav"] containsObject:ext]) sym = @"music.note";
+    else if ([ext isEqualToString:@"plist"]) sym = @"list.bullet.rectangle.fill";
+    else if ([@[@"db", @"sqlite"] containsObject:ext]) sym = @"cylinder.fill";
+    UIImage *img = [UIImage systemImageNamed:sym];
+    return [img imageWithTintColor:SFAccent() renderingMode:UIImageRenderingModeAlwaysOriginal];
+}
+- (NSString *)subtitleFor:(NSString *)name {
+    NSString *full = [self full:name];
+    if ([self.path hasSuffix:@"Containers/Data/Application"] || [self.path hasSuffix:@"Containers/Bundle/Application"]) {
+        NSString *label = SFContainerLabel(full);
+        if (label) return label;
+    }
+    NSDictionary *at = SFAttrs(full);
+    NSDate *d = at[NSFileModificationDate];
+    NSString *ds = d ? [NSDateFormatter localizedStringFromDate:d dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle] : @"";
+    if (SFIsDir(full)) return ds;
+    return [NSString stringWithFormat:@"%@ · %@", SFSizeStr([at[NSFileSize] unsignedLongLongValue]), ds];
+}
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return _shown.count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:@"c"];
+    if (!c) c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"c"];
+    NSString *name = _shown[ip.row];
+    c.textLabel.text = name;
+    c.detailTextLabel.text = [self subtitleFor:name];
+    c.detailTextLabel.textColor = [UIColor secondaryLabelColor];
+    c.imageView.image = [self iconFor:name];
+    UIButton *info = [UIButton buttonWithType:UIButtonTypeInfoLight];
+    info.tag = ip.row;
+    [info addTarget:self action:@selector(infoTap:) forControlEvents:UIControlEventTouchUpInside];
+    c.accessoryView = info;
+    return c;
+}
+- (void)infoTap:(UIButton *)b { [self showInfo:[self full:_shown[b.tag]]]; }
+- (void)showInfo:(NSString *)full {
+    NSDictionary *at = SFAttrs(full);
+    NSString *msg = [NSString stringWithFormat:@"Đường dẫn:\n%@\n\nLoại: %@\nDung lượng: %@\nSửa đổi: %@\nQuyền: %@",
+        full, SFIsDir(full) ? @"Thư mục" : @"Tập tin",
+        SFSizeStr([at[NSFileSize] unsignedLongLongValue]),
+        at[NSFileModificationDate] ? [NSDateFormatter localizedStringFromDate:at[NSFileModificationDate] dateStyle:NSDateFormatterMediumStyle timeStyle:NSDateFormatterMediumStyle] : @"—",
+        at[NSFilePosixPermissions] ?: @"—"];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:full.lastPathComponent message:msg preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Sao chép đường dẫn" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        [UIPasteboard generalPasteboard].string = full;
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Đóng" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)openItem:(NSString *)name {
+    NSString *full = [self full:name];
+    if (SFIsDir(full)) {
+        [self.navigationController pushViewController:[[SFBrowserVC alloc] initWithPath:full] animated:YES];
+        return;
+    }
+    NSString *ext = name.pathExtension.lowercaseString;
+    if ([@[@"txt", @"plist", @"json", @"xml", @"log", @"md", @"strings", @"html", @"js", @"css"] containsObject:ext]) {
+        SFEditorVC *e = [[SFEditorVC alloc] init]; e.path = full;
+        [self.navigationController pushViewController:e animated:YES];
+        return;
+    }
+    [self itemMenu:full];
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+    if (tv.editing) return;
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    [self openItem:_shown[ip.row]];
+}
+- (UIContextMenuConfiguration *)tableView:(UITableView *)tv contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)ip point:(CGPoint)p {
+    NSString *full = [self full:_shown[ip.row]];
+    return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil
+        actionProvider:^UIMenu *(NSArray *_) { return [self menuFor:full]; }];
+}
+- (NSInteger)collectionView:(UICollectionView *)cv numberOfItemsInSection:(NSInteger)s { return _shown.count; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)cv cellForItemAtIndexPath:(NSIndexPath *)ip {
+    UICollectionViewCell *c = [cv dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:ip];
+    for (UIView *v in c.contentView.subviews) [v removeFromSuperview];
+    UIImageView *iv = [[UIImageView alloc] initWithFrame:CGRectMake(22, 4, 40, 40)];
+    iv.image = [self iconFor:_shown[ip.row]]; iv.contentMode = UIViewContentModeScaleAspectFit;
+    [c.contentView addSubview:iv];
+    UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 48, 84, 44)];
+    l.text = _shown[ip.row]; l.font = [UIFont systemFontOfSize:11];
+    l.numberOfLines = 3; l.textAlignment = NSTextAlignmentCenter;
+    [c.contentView addSubview:l];
+    return c;
+}
+- (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)ip { [self openItem:_shown[ip.row]]; }
+
+- (UIMenu *)menuFor:(NSString *)full {
+    __weak typeof(self) ws = self;
+    NSMutableArray *acts = [NSMutableArray array];
+    [acts addObject:[UIAction actionWithTitle:@"Sao chép" image:[UIImage systemImageNamed:@"doc.on.doc"] identifier:nil handler:^(__kindof UIAction *_) { [ws setClip:@[full] cut:NO]; }]];
+    [acts addObject:[UIAction actionWithTitle:@"Cắt" image:[UIImage systemImageNamed:@"scissors"] identifier:nil handler:^(__kindof UIAction *_) { [ws setClip:@[full] cut:YES]; }]];
+    [acts addObject:[UIAction actionWithTitle:@"Đổi tên" image:[UIImage systemImageNamed:@"pencil"] identifier:nil handler:^(__kindof UIAction *_) { [ws renameItem:full]; }]];
+    [acts addObject:[UIAction actionWithTitle:@"Yêu thích" image:[UIImage systemImageNamed:@"star"] identifier:nil handler:^(__kindof UIAction *_) { [ws toggleFav:full]; }]];
+    [acts addObject:[UIAction actionWithTitle:@"Chia sẻ" image:[UIImage systemImageNamed:@"square.and.arrow.up"] identifier:nil handler:^(__kindof UIAction *_) { [ws shareItems:@[full]]; }]];
+    NSString *ext = full.pathExtension.lowercaseString;
+    if ([@[@"ipa", @"zip"] containsObject:ext]) {
+        [acts addObject:[UIAction actionWithTitle:@"Giải nén tại đây" image:[UIImage systemImageNamed:@"archivebox"] identifier:nil handler:^(__kindof UIAction *_) { [ws extractItem:full]; }]];
+    }
+    if (SFIsDir(full)) {
+        BOOL isPayload = [full.lastPathComponent isEqualToString:@"Payload"];
+        [acts addObject:[UIAction actionWithTitle:isPayload ? @"Đóng gói thành IPA" : @"Nén thành ZIP"
+            image:[UIImage systemImageNamed:@"archivebox.fill"] identifier:nil handler:^(__kindof UIAction *_) { [ws packItem:full]; }]];
+    }
+    [acts addObject:[UIAction actionWithTitle:@"Thông tin" image:[UIImage systemImageNamed:@"info.circle"] identifier:nil handler:^(__kindof UIAction *_) { [ws showInfo:full]; }]];
+    UIAction *del = [UIAction actionWithTitle:@"Xóa" image:[UIImage systemImageNamed:@"trash"] identifier:nil handler:^(__kindof UIAction *_) { [ws confirmDelete:@[full]]; }];
+    del.attributes = UIMenuElementAttributesDestructive;
+    [acts addObject:del];
+    return [UIMenu menuWithTitle:full.lastPathComponent children:acts];
+}
+- (void)itemMenu:(NSString *)full {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:full.lastPathComponent message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [a addAction:[UIAlertAction actionWithTitle:@"Mở dạng văn bản" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        SFEditorVC *e = [[SFEditorVC alloc] init]; e.path = full;
+        [self.navigationController pushViewController:e animated:YES];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Chia sẻ" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self shareItems:@[full]]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Thông tin" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self showInfo:full]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    a.popoverPresentationController.sourceView = self.view;
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)setClip:(NSArray *)items cut:(BOOL)cut {
+    _clip = [items mutableCopy]; _clipCut = cut;
+    SFSaveStore(@"clipboard", items);
+    [[NSUserDefaults standardUserDefaults] setBool:cut forKey:@"clipCut"];
+    [self alert:cut ? @"Đã cắt" : @"Đã sao chép"
+        msg:[NSString stringWithFormat:@"%lu mục trong bảng tạm. Tới thư mục đích, bấm + rồi chọn Dán.", (unsigned long)items.count]];
+}
+- (void)toggleFav:(NSString *)full {
+    NSMutableArray *f = SFStore(@"favorites");
+    if ([f containsObject:full]) [f removeObject:full]; else [f addObject:full];
+    SFSaveStore(@"favorites", f);
+}
+- (void)shareItems:(NSArray<NSString *> *)items {
+    NSMutableArray *urls = [NSMutableArray array];
+    for (NSString *p in items) { SFGrant(p.stringByDeletingLastPathComponent); [urls addObject:[NSURL fileURLWithPath:p]]; }
+    UIActivityViewController *a = [[UIActivityViewController alloc] initWithActivityItems:urls applicationActivities:nil];
+    a.popoverPresentationController.sourceView = self.view;
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)renameItem:(NSString *)full {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Đổi tên" message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *t) { t.text = full.lastPathComponent; }];
+    [a addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Đổi" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        NSString *nn = a.textFields.firstObject.text;
+        if (!nn.length) return;
+        SFGrant(full.stringByDeletingLastPathComponent);
+        NSError *e = nil;
+        NSString *dest = [full.stringByDeletingLastPathComponent stringByAppendingPathComponent:nn];
+        if (![[NSFileManager defaultManager] moveItemAtPath:full toPath:dest error:&e])
+            [self alert:@"Không đổi tên được" msg:e.localizedDescription ?: @"iOS từ chối."];
+        [self reload];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)confirmDelete:(NSArray<NSString *> *)items {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Xóa vĩnh viễn?"
+        message:[NSString stringWithFormat:@"%lu mục sẽ bị xóa thật, không khôi phục được. Ứng dụng không tự xóa dữ liệu ứng dụng nào ngoài mục anh chọn.", (unsigned long)items.count]
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Xóa" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSString *fail = nil;
+            for (NSString *p in items) {
+                SFGrant(p.stringByDeletingLastPathComponent); SFGrant(p);
+                NSError *e = nil;
+                if (![[NSFileManager defaultManager] removeItemAtPath:p error:&e]) fail = e.localizedDescription;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (fail) [self alert:@"Một số mục không xóa được" msg:fail];
+                [self reload];
+            });
+        });
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)extractItem:(NSString *)full {
+    NSString *dest = [self.path stringByAppendingPathComponent:full.lastPathComponent.stringByDeletingPathExtension];
+    [self busy:@"Đang giải nén…" work:^NSString *{
+        NSString *err = nil;
+        return SFExtractZip(full, dest, &err) ? nil : err;
+    }];
+}
+- (void)packItem:(NSString *)full {
+    BOOL isPayload = [full.lastPathComponent isEqualToString:@"Payload"];
+    NSString *outName = isPayload ? @"UngDung.ipa" : [full.lastPathComponent stringByAppendingPathExtension:@"zip"];
+    NSString *out = [self.path stringByAppendingPathComponent:outName];
+    NSString *base = isPayload ? full.stringByDeletingLastPathComponent : self.path;
+    [self busy:@"Đang đóng gói…" work:^NSString *{
+        NSString *err = nil;
+        return SFPackZip(@[full], base, out, &err) ? nil : err;
+    }];
+}
+- (void)busy:(NSString *)title work:(NSString *(^)(void))work {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [self presentViewController:a animated:YES completion:^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSString *err = work();
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [a dismissViewControllerAnimated:YES completion:^{
+                    if (err) [self alert:@"Không xong" msg:err];
+                    [self reload];
+                }];
+            });
+        });
+    }];
+}
+- (void)editTap {
+    BOOL on = !_table.editing;
+    [_table setEditing:on animated:YES];
+    self.navigationItem.rightBarButtonItems.firstObject.title = on ? @"Xong" : @"Sửa";
+    if (on) {
+        UIBarButtonItem *copy = [[UIBarButtonItem alloc] initWithTitle:@"Sao chép" style:UIBarButtonItemStylePlain target:self action:@selector(selCopy)];
+        UIBarButtonItem *cut = [[UIBarButtonItem alloc] initWithTitle:@"Cắt" style:UIBarButtonItemStylePlain target:self action:@selector(selCut)];
+        UIBarButtonItem *share = [[UIBarButtonItem alloc] initWithTitle:@"Chia sẻ" style:UIBarButtonItemStylePlain target:self action:@selector(selShare)];
+        UIBarButtonItem *del = [[UIBarButtonItem alloc] initWithTitle:@"Xóa" style:UIBarButtonItemStylePlain target:self action:@selector(selDelete)];
+        del.tintColor = [UIColor systemRedColor];
+        UIBarButtonItem *sp = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
+        self.toolbarItems = @[copy, sp, cut, sp, share, sp, del];
+        [self.navigationController setToolbarHidden:NO animated:YES];
+    } else {
+        [self.navigationController setToolbarHidden:YES animated:YES];
+    }
+}
+- (NSArray<NSString *> *)selectedPaths {
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSIndexPath *ip in _table.indexPathsForSelectedRows ?: @[]) [out addObject:[self full:_shown[ip.row]]];
+    return out;
+}
+- (void)selCopy { if ([self selectedPaths].count) [self setClip:[self selectedPaths] cut:NO]; }
+- (void)selCut { if ([self selectedPaths].count) [self setClip:[self selectedPaths] cut:YES]; }
+- (void)selShare { if ([self selectedPaths].count) [self shareItems:[self selectedPaths]]; }
+- (void)selDelete { if ([self selectedPaths].count) [self confirmDelete:[self selectedPaths]]; }
+- (void)addTap {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Tạo mới / Dán" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [a addAction:[UIAlertAction actionWithTitle:@"Thư mục mới" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self createItem:YES]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Tập tin mới" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self createItem:NO]; }]];
+    NSArray *clip = SFStore(@"clipboard");
+    if (clip.count) {
+        BOOL cut = [[NSUserDefaults standardUserDefaults] boolForKey:@"clipCut"];
+        [a addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"Dán %lu mục (%@)", (unsigned long)clip.count, cut ? @"cắt" : @"sao chép"]
+            style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self pasteClip:clip cut:cut]; }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    a.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItems.lastObject;
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)createItem:(BOOL)dir {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:dir ? @"Thư mục mới" : @"Tập tin mới" message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [a addTextFieldWithConfigurationHandler:^(UITextField *t) { t.placeholder = @"Tên"; }];
+    [a addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Tạo" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        NSString *nn = a.textFields.firstObject.text;
+        if (!nn.length) return;
+        SFGrant(self.path);
+        NSString *dest = [self.path stringByAppendingPathComponent:nn];
+        NSError *e = nil; BOOL ok;
+        if (dir) ok = [[NSFileManager defaultManager] createDirectoryAtPath:dest withIntermediateDirectories:NO attributes:nil error:&e];
+        else ok = [[NSFileManager defaultManager] createFileAtPath:dest contents:[NSData data] attributes:nil];
+        if (!ok) [self alert:@"Không tạo được" msg:e.localizedDescription ?: @"iOS từ chối ghi vào thư mục này."];
+        [self reload];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)pasteClip:(NSArray<NSString *> *)clip cut:(BOOL)cut {
+    [self busy:@"Đang dán…" work:^NSString *{
+        NSFileManager *fm = [NSFileManager defaultManager];
+        SFGrant(self.path);
+        for (NSString *src in clip) {
+            SFGrant(src.stringByDeletingLastPathComponent); SFGrant(src);
+            NSString *dest = [self.path stringByAppendingPathComponent:src.lastPathComponent];
+            if ([fm fileExistsAtPath:dest]) {
+                NSString *base = src.lastPathComponent.stringByDeletingPathExtension;
+                NSString *ext = src.pathExtension;
+                dest = [self.path stringByAppendingPathComponent:ext.length ? [NSString stringWithFormat:@"%@ 2.%@", base, ext] : [base stringByAppendingString:@" 2"]];
+            }
+            NSError *e = nil;
+            BOOL ok = cut ? [fm moveItemAtPath:src toPath:dest error:&e] : [fm copyItemAtPath:src toPath:dest error:&e];
+            if (!ok) return e.localizedDescription ?: @"iOS từ chối dán vào thư mục này.";
+        }
+        if (cut) SFSaveStore(@"clipboard", @[]);
+        return nil;
+    }];
+}
+@end
+
+@interface SFListVC : UITableViewController
+@property (nonatomic, copy) NSString *storeKey;
+@end
+@implementation SFListVC
+- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self.tableView reloadData]; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return SFStore(self.storeKey).count; }
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:@"c"];
+    if (!c) c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"c"];
+    NSString *p = SFStore(self.storeKey)[ip.row];
+    c.textLabel.text = p.lastPathComponent.length ? p.lastPathComponent : p;
+    c.detailTextLabel.text = p;
+    c.imageView.image = [[UIImage systemImageNamed:SFIsDir(p) ? @"folder.fill" : @"doc.fill"]
+        imageWithTintColor:SFAccent() renderingMode:UIImageRenderingModeAlwaysOriginal];
+    return c;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+    NSString *p = SFStore(self.storeKey)[ip.row];
+    NSString *dir = SFIsDir(p) ? p : p.stringByDeletingLastPathComponent;
+    [self.navigationController pushViewController:[[SFBrowserVC alloc] initWithPath:dir] animated:YES];
+}
+- (BOOL)tableView:(UITableView *)tv canEditRowAtIndexPath:(NSIndexPath *)ip { return YES; }
+- (void)tableView:(UITableView *)tv commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)ip {
+    NSMutableArray *a = SFStore(self.storeKey);
+    [a removeObjectAtIndex:ip.row];
+    SFSaveStore(self.storeKey, a);
+    [tv deleteRowsAtIndexPaths:@[ip] withRowAnimation:UITableViewRowAnimationAutomatic];
+}
+@end
+
+@interface SFSettingsVC : UITableViewController <UIDocumentPickerDelegate>
+@end
+@implementation SFSettingsVC
+- (void)viewDidLoad { [super viewDidLoad]; self.title = @"Cài đặt"; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s == 0 ? 2 : (s == 1 ? 1 : 3); }
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s {
+    return @[@"Truy cập tập tin", @"Hiển thị", @"Giới thiệu"][s];
+}
+- (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+    UITableViewCell *c = [tv dequeueReusableCellWithIdentifier:@"c"];
+    if (!c) c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"c"];
+    c.accessoryView = nil; c.accessoryType = UITableViewCellAccessoryNone;
+    if (ip.section == 0 && ip.row == 0) {
+        c.textLabel.text = @"Thiết lập cục bộ hotd0g";
+        c.detailTextLabel.text = @"iOS 18: chọn một thư mục trong Trên iPhone của tôi (chỉ đánh dấu, không đọc)";
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    } else if (ip.section == 0) {
+        c.textLabel.text = @"Trạng thái truy cập";
+        c.detailTextLabel.text = wq_hotdog_has_carrier() ? @"Đã sẵn sàng" : wq_hotdog_status();
+    } else if (ip.section == 1) {
+        c.textLabel.text = @"Hiện tập tin ẩn";
+        UISwitch *sw = [[UISwitch alloc] init];
+        sw.on = [[NSUserDefaults standardUserDefaults] boolForKey:@"showHidden"];
+        [sw addTarget:self action:@selector(hiddenSwitch:) forControlEvents:UIControlEventValueChanged];
+        c.accessoryView = sw;
+    } else if (ip.row == 0) {
+        c.textLabel.text = @"StoreiOS Files 1.0";
+        c.detailTextLabel.text = @"Quản lý tập tin kiểu Filza cho máy không jailbreak. Không có quét dọn rác.";
+    } else if (ip.row == 1) {
+        c.textLabel.text = @"Giới hạn thật";
+        c.detailTextLabel.text = @"Không có quyền root: một số thư mục hệ thống chỉ xem hoặc không mở được, không cài trực tiếp IPA mã hóa được.";
+        c.detailTextLabel.numberOfLines = 0;
+    } else {
+        c.textLabel.text = @"Mã nguồn và giấy phép";
+        c.detailTextLabel.text = @"Tầng truy cập hotd0g từ kolbicz/WQFiles (GPL-3.0), giao diện viết mới.";
+        c.detailTextLabel.numberOfLines = 0;
+    }
+    return c;
+}
+- (void)hiddenSwitch:(UISwitch *)sw { [[NSUserDefaults standardUserDefaults] setBool:sw.on forKey:@"showHidden"]; }
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    if (ip.section == 0 && ip.row == 0) {
+        UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc]
+            initForOpeningContentTypes:@[UTTypeFolder] asCopy:NO];
+        p.delegate = self;
+        [self presentViewController:p animated:YES completion:nil];
+    }
+}
+- (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSURL *u = urls.firstObject;
+    BOOL ok = u && wq_hotdog_set_carrier_url(u);
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:ok ? @"Đã thiết lập" : @"Chưa thiết lập được"
+        message:ok ? @"Giờ mở Dữ liệu ứng dụng hoặc Media để kiểm tra." : wq_hotdog_status()
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
+    [self.tableView reloadData];
+}
+@end
+
+@interface SFAppDelegate : UIResponder <UIApplicationDelegate>
+@property (nonatomic, strong) UIWindow *window;
+@end
+@implementation SFAppDelegate
+- (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)opts {
+    self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    SFBrowserVC *browser = [[SFBrowserVC alloc] initWithPath:@"/private/var/mobile"];
+    UINavigationController *nav1 = [[UINavigationController alloc] initWithRootViewController:browser];
+    nav1.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Cửa sổ" image:[UIImage systemImageNamed:@"macwindow"] tag:0];
+    SFListVC *clip = [[SFListVC alloc] initWithStyle:UITableViewStylePlain];
+    clip.storeKey = @"clipboard"; clip.title = @"Bảng tạm";
+    UINavigationController *nav2 = [[UINavigationController alloc] initWithRootViewController:clip];
+    nav2.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Bảng tạm" image:[UIImage systemImageNamed:@"doc.on.clipboard"] tag:1];
+    SFListVC *hist = [[SFListVC alloc] initWithStyle:UITableViewStylePlain];
+    hist.storeKey = @"history"; hist.title = @"Lịch sử";
+    UINavigationController *nav3 = [[UINavigationController alloc] initWithRootViewController:hist];
+    nav3.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Lịch sử" image:[UIImage systemImageNamed:@"clock"] tag:2];
+    SFListVC *fav = [[SFListVC alloc] initWithStyle:UITableViewStylePlain];
+    fav.storeKey = @"favorites"; fav.title = @"Yêu thích";
+    UINavigationController *nav4 = [[UINavigationController alloc] initWithRootViewController:fav];
+    nav4.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Yêu thích" image:[UIImage systemImageNamed:@"star"] tag:3];
+    SFSettingsVC *set = [[SFSettingsVC alloc] initWithStyle:UITableViewStyleInsetGrouped];
+    UINavigationController *nav5 = [[UINavigationController alloc] initWithRootViewController:set];
+    nav5.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Cài đặt" image:[UIImage systemImageNamed:@"gearshape"] tag:4];
+    UITabBarController *tabs = [[UITabBarController alloc] init];
+    tabs.viewControllers = @[nav2, nav3, nav4, nav5, nav1];
+    tabs.selectedIndex = 4;
+    tabs.tabBar.tintColor = SFAccent();
+    self.window.rootViewController = tabs;
+    [self.window makeKeyAndVisible];
+    return YES;
+}
+@end
+
+int main(int argc, char *argv[]) {
+    @autoreleasepool { return UIApplicationMain(argc, argv, nil, NSStringFromClass([SFAppDelegate class])); }
+}
