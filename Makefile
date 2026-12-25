@@ -23,7 +23,7 @@ all:
 	echo "::notice::stage repack-test"; rm -rf /tmp/repack; mkdir -p /tmp/repack; \
 	cp -R /tmp/ipa-check/Payload /tmp/repack/Payload; \
 	cd /tmp/repack && zip -qry /tmp/repacked.ipa Payload && cd - > /dev/null; \
-	unzip -l /tmp/repacked.ipa | grep -q 'Payload/WQFiles.app/Info.plist'; \
+	unzip -l /tmp/repacked.ipa > /tmp/repack-list.txt; grep -q 'Payload/WQFiles.app/Info.plist' /tmp/repack-list.txt; \
 	unzip -t /tmp/repacked.ipa > /dev/null; echo "::notice::repack-ok"; \
 	shasum -a 256 APP.ipa; ls -lh APP.ipa; \
 	git config user.name "github-actions"; git config user.email "actions@github.com"; \
