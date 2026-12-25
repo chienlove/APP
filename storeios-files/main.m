@@ -1,10 +1,13 @@
-// StoreiOS Files 1.2 — trình quản lý tập tin kiểu Filza cho máy không jailbreak.
+// StoreiOS Files 1.3 — trình quản lý tập tin kiểu Filza cho máy không jailbreak.
 // Giao diện và luồng quản lý tập tin viết mới hoàn toàn.
 // Chỉ tái dùng tầng truy cập hotd0g (WQHotdog) từ kolbicz/WQFiles, GPL-3.0.
 // Không có chức năng quét dọn rác / dọn bộ nhớ đệm / xóa dữ liệu ứng dụng.
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <sys/stat.h>
+#import <sys/socket.h>
+#import <netinet/in.h>
+#import <arpa/inet.h>
 #import <unistd.h>
 #import <zlib.h>
 #import <objc/runtime.h>
@@ -271,6 +274,246 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
     SFGrant(zipPath.stringByDeletingLastPathComponent);
     if (![zip writeToFile:zipPath atomically:NO]) { *errOut = @"Không ghi được tập tin đóng gói."; return NO; }
     return YES;
+}
+
+// ---- Cài IPA mã hóa không ký (kiểu BoarSign) ----
+// Máy chủ HTTP cục bộ chỉ nghe 127.0.0.1, phục vụ IPA nguyên trạng.
+// Tệp kê khai HTTPS do install.storeios.net tạo, trỏ gói về địa chỉ cục bộ.
+// Không ký lại, không sửa IPA, không tải IPA lên máy chủ.
+static int SFInstallFD = -1;
+static NSString *SFInstallPath = nil;
+static NSString *SFInstallToken = nil;
+static NSInteger SFInstallPort = 0;
+static UIBackgroundTaskIdentifier SFInstallBG = UIBackgroundTaskInvalid;
+static NSDate *SFInstallDeadline = nil;
+static BOOL SFInstallServedFull = NO;
+
+static void SFInstallStop(void) {
+    int fd = SFInstallFD;
+    SFInstallFD = -1;
+    if (fd >= 0) { shutdown(fd, SHUT_RDWR); close(fd); }
+    SFInstallPath = nil; SFInstallToken = nil; SFInstallPort = 0;
+    SFInstallDeadline = nil; SFInstallServedFull = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [UIApplication sharedApplication].idleTimerDisabled = NO;
+        if (SFInstallBG != UIBackgroundTaskInvalid) {
+            [[UIApplication sharedApplication] endBackgroundTask:SFInstallBG];
+            SFInstallBG = UIBackgroundTaskInvalid;
+        }
+    });
+}
+static void SFInstallArmStop(NSTimeInterval delay) {
+    NSString *token = SFInstallToken;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)),
+        dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            if (!token || ![token isEqualToString:SFInstallToken]) return;
+            if (SFInstallServedFull || (SFInstallDeadline && SFInstallDeadline.timeIntervalSinceNow <= 0))
+                SFInstallStop();
+        });
+}
+static BOOL SFSendAll(int fd, const void *buf, NSUInteger len) {
+    const uint8_t *p = buf;
+    while (len > 0) {
+        ssize_t n = send(fd, p, len, 0);
+        if (n <= 0) return NO;
+        p += n; len -= (NSUInteger)n;
+    }
+    return YES;
+}
+static void SFInstallHandle(int fd) {
+    struct timeval tv = { .tv_sec = 15, .tv_usec = 0 };
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    tv.tv_sec = 60;
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+    NSMutableData *req = [NSMutableData data];
+    uint8_t buf[4096];
+    while (req.length < 16384) {
+        ssize_t n = recv(fd, buf, sizeof(buf), 0);
+        if (n <= 0) break;
+        [req appendBytes:buf length:(NSUInteger)n];
+        if ([req rangeOfData:[@"\r\n\r\n" dataUsingEncoding:NSUTF8StringEncoding]
+                     options:0 range:NSMakeRange(0, req.length)].location != NSNotFound) break;
+    }
+    NSString *head = [[NSString alloc] initWithData:req encoding:NSUTF8StringEncoding] ?: @"";
+    NSArray<NSString *> *lines = [head componentsSeparatedByString:@"\r\n"];
+    NSArray<NSString *> *first = [lines.firstObject componentsSeparatedByString:@" "];
+    NSString *method = first.count > 0 ? first[0] : @"";
+    NSString *path = first.count > 1 ? first[1] : @"";
+    path = [path componentsSeparatedByString:@"?"].firstObject ?: @"";
+    NSString *want = [NSString stringWithFormat:@"/%@.ipa", SFInstallToken ?: @""];
+    NSString *filePath = SFInstallPath;
+    if (!filePath || ![path isEqualToString:want] ||
+        (![method isEqualToString:@"GET"] && ![method isEqualToString:@"HEAD"])) {
+        const char *r = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        SFSendAll(fd, r, strlen(r));
+        close(fd);
+        return;
+    }
+    SFGrant(filePath.stringByDeletingLastPathComponent);
+    unsigned long long size = [SFAttrs(filePath)[NSFileSize] unsignedLongLongValue];
+    unsigned long long start = 0, end = size ? size - 1 : 0;
+    BOOL ranged = NO;
+    for (NSString *line in lines) {
+        if ([line.lowercaseString hasPrefix:@"range:"]) {
+            NSString *v = [[line substringFromIndex:6]
+                stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+            if ([v hasPrefix:@"bytes="]) {
+                NSArray<NSString *> *parts = [[v substringFromIndex:6] componentsSeparatedByString:@"-"];
+                if (parts.count == 2) {
+                    ranged = YES;
+                    if (parts[0].length && parts[1].length) {
+                        start = parts[0].longLongValue;
+                        end = MIN((unsigned long long)parts[1].longLongValue, size ? size - 1 : 0);
+                    } else if (parts[0].length) {
+                        start = parts[0].longLongValue;
+                    } else if (parts[1].length) {
+                        unsigned long long n = parts[1].longLongValue;
+                        start = size > n ? size - n : 0;
+                    }
+                }
+            }
+        }
+    }
+    if (size == 0 || start >= size || end < start) {
+        NSString *r = [NSString stringWithFormat:
+            @"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */%llu\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", size];
+        NSData *rd = [r dataUsingEncoding:NSUTF8StringEncoding];
+        SFSendAll(fd, rd.bytes, rd.length);
+        close(fd);
+        return;
+    }
+    unsigned long long length = end - start + 1;
+    NSMutableString *resp = [NSMutableString stringWithFormat:@"HTTP/1.1 %@\r\n",
+        ranged ? @"206 Partial Content" : @"200 OK"];
+    [resp appendString:@"Content-Type: application/octet-stream\r\n"];
+    [resp appendFormat:@"Content-Length: %llu\r\n", length];
+    [resp appendString:@"Accept-Ranges: bytes\r\n"];
+    if (ranged) [resp appendFormat:@"Content-Range: bytes %llu-%llu/%llu\r\n", start, end, size];
+    [resp appendString:@"Connection: close\r\n\r\n"];
+    NSData *rd = [resp dataUsingEncoding:NSUTF8StringEncoding];
+    BOOL ok = SFSendAll(fd, rd.bytes, rd.length);
+    unsigned long long sent = 0;
+    if (ok && [method isEqualToString:@"GET"]) {
+        NSFileHandle *fh = [NSFileHandle fileHandleForReadingAtPath:filePath];
+        if (!fh) ok = NO;
+        else {
+            @try {
+                [fh seekToFileOffset:start];
+                unsigned long long remain = length;
+                while (remain > 0) {
+                    @autoreleasepool {
+                        NSData *chunk = [fh readDataOfLength:(NSUInteger)MIN(remain, 262144ULL)];
+                        if (!chunk.length) { ok = NO; break; }
+                        if (!SFSendAll(fd, chunk.bytes, chunk.length)) { ok = NO; break; }
+                        sent += chunk.length;
+                        remain -= chunk.length;
+                    }
+                }
+            } @catch (NSException *e) { ok = NO; }
+            [fh closeFile];
+        }
+    }
+    close(fd);
+    if (ok && [method isEqualToString:@"GET"] && sent == length && end == size - 1) {
+        SFInstallServedFull = YES;
+        SFInstallArmStop(180);
+    }
+}
+static NSString *SFInstallStart(NSString *path, NSString **errOut) {
+    SFInstallStop();
+    SFGrant(path.stringByDeletingLastPathComponent);
+    if (![[NSFileManager defaultManager] isReadableFileAtPath:path]) {
+        *errOut = @"Không đọc được tập tin IPA đã chọn.";
+        return nil;
+    }
+    uint8_t raw[16];
+    arc4random_buf(raw, sizeof(raw));
+    NSMutableString *token = [NSMutableString string];
+    for (int i = 0; i < 16; i++) [token appendFormat:@"%02x", raw[i]];
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) { *errOut = @"Không tạo được máy chủ cục bộ."; return nil; }
+    int yes = 1;
+    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    BOOL bound = NO;
+    for (int port = 52301; port <= 52311 && !bound; port++) {
+        addr.sin_port = htons((uint16_t)port);
+        bound = bind(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0;
+    }
+    if (!bound) {
+        addr.sin_port = 0;
+        bound = bind(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0;
+    }
+    if (!bound || listen(fd, 8) != 0) {
+        close(fd);
+        *errOut = @"Không mở được cổng cục bộ để phục vụ IPA.";
+        return nil;
+    }
+    socklen_t alen = sizeof(addr);
+    getsockname(fd, (struct sockaddr *)&addr, &alen);
+    SFInstallFD = fd;
+    SFInstallPath = [path copy];
+    SFInstallToken = [token copy];
+    SFInstallPort = ntohs(addr.sin_port);
+    SFInstallDeadline = [NSDate dateWithTimeIntervalSinceNow:1800];
+    SFInstallServedFull = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [UIApplication sharedApplication].idleTimerDisabled = YES;
+        SFInstallBG = [[UIApplication sharedApplication]
+            beginBackgroundTaskWithName:@"StoreiOSFilesInstallServer"
+            expirationHandler:^{ SFInstallStop(); }];
+    });
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        while (SFInstallFD == fd) {
+            fd_set rf;
+            FD_ZERO(&rf);
+            FD_SET(fd, &rf);
+            struct timeval tv = { .tv_sec = 1, .tv_usec = 0 };
+            if (select(fd + 1, &rf, NULL, NULL, &tv) <= 0) continue;
+            int c = accept(fd, NULL, NULL);
+            if (c < 0) continue;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                SFInstallHandle(c);
+            });
+        }
+    });
+    SFInstallArmStop(1800);
+    return [NSString stringWithFormat:@"http://127.0.0.1:%ld/%@.ipa",
+        (long)SFInstallPort, SFInstallToken];
+}
+static NSDictionary *SFIPAPlist(NSString *full) {
+    for (NSDictionary *e in SFZipEntries(full)) {
+        NSString *n = e[@"name"];
+        if ([n hasPrefix:@"Payload/"] && [n hasSuffix:@".app/Info.plist"] &&
+            [n componentsSeparatedByString:@"/"].count == 3) {
+            NSData *d = SFZipEntryData(full, e);
+            if (d) return [NSPropertyListSerialization propertyListWithData:d options:0 format:nil error:nil];
+        }
+    }
+    return nil;
+}
+static void SFPostJSON(NSString *url, NSDictionary *body,
+                       void (^done)(NSDictionary *json, NSString *err)) {
+    NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
+    r.HTTPMethod = @"POST";
+    r.timeoutInterval = 30;
+    [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [r setValue:@"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1 StoreiOSFiles/1.3"
+        forHTTPHeaderField:@"User-Agent"];
+    r.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
+    [[[NSURLSession sharedSession] dataTaskWithRequest:r
+        completionHandler:^(NSData *data, NSURLResponse *resp, NSError *e) {
+            NSDictionary *json = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+            if (![json isKindOfClass:[NSDictionary class]]) json = nil;
+            NSInteger code = [(NSHTTPURLResponse *)resp statusCode];
+            NSString *err = nil;
+            if (e) err = e.localizedDescription;
+            else if (code < 200 || code >= 300)
+                err = json[@"error"] ?: [NSString stringWithFormat:@"Máy chủ trả lỗi HTTP %ld.", (long)code];
+            dispatch_async(dispatch_get_main_queue(), ^{ done(json, err); });
+        }] resume];
 }
 
 @interface SFEditorVC : UIViewController
@@ -650,6 +893,11 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
             (unsigned long)entries.count, SFSizeStr(total)];
         dispatch_async(dispatch_get_main_queue(), ^{
             UIAlertController *a = [UIAlertController alertControllerWithTitle:full.lastPathComponent message:msg preferredStyle:UIAlertControllerStyleAlert];
+            if ([full.pathExtension.lowercaseString isEqualToString:@"ipa"]) {
+                [a addAction:[UIAlertAction actionWithTitle:@"Cài IPA mã hóa không ký" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+                    [self installUnsigned:full];
+                }]];
+            }
             [a addAction:[UIAlertAction actionWithTitle:@"Giải nén ra thư mục cùng cấp" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
                 [self extractItem:full];
             }]];
@@ -660,6 +908,101 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
             [self presentViewController:a animated:YES completion:nil];
         });
     });
+}
+- (void)installUnsigned:(NSString *)full {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Cài IPA mã hóa không ký"
+        message:@"Ứng dụng sẽ mở máy chủ cục bộ ngay trên máy này để iOS tải IPA nguyên trạng, không ký lại và không sửa tập tin.\n\nIPA không được tải lên máy chủ. Chỉ tên, mã ứng dụng, phiên bản và địa chỉ cục bộ được gửi tới install.storeios.net để tạo tệp kê khai cài đặt.\n\nIPA mã hóa chỉ mở được nếu đúng tài khoản Apple đã mua ứng dụng đó. Cài được không đồng nghĩa mở được.\n\nKhi hộp hệ thống hiện, bấm Cài đặt. Giữ StoreiOS Files mở, không khóa màn hình cho tới khi tải xong."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cài không ký" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        [self startInstallUnsigned:full];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)startInstallUnsigned:(NSString *)full {
+    UIAlertController *busy = [UIAlertController alertControllerWithTitle:@"Đang chuẩn bị cài đặt…"
+        message:@"Đang mở máy chủ cục bộ và tạo tệp kê khai trên install.storeios.net."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [self presentViewController:busy animated:YES completion:^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSDictionary *plist = SFIPAPlist(full);
+            NSString *bundleId = plist[@"CFBundleIdentifier"];
+            NSString *version = plist[@"CFBundleShortVersionString"] ?: plist[@"CFBundleVersion"];
+            NSString *title = plist[@"CFBundleDisplayName"] ?: plist[@"CFBundleName"] ?: full.lastPathComponent.stringByDeletingPathExtension;
+            unsigned long long size = [SFAttrs(full)[NSFileSize] unsignedLongLongValue];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (!bundleId.length || !version.length) {
+                    [busy dismissViewControllerAnimated:YES completion:^{
+                        [self alert:@"Không đọc được thông tin IPA"
+                            msg:@"Không tìm thấy mã ứng dụng hoặc phiên bản trong Info.plist của gói này, nên không tạo được tệp kê khai cài đặt."];
+                    }];
+                    return;
+                }
+                NSString *err = nil;
+                NSString *packageUrl = SFInstallStart(full, &err);
+                if (!packageUrl) {
+                    [busy dismissViewControllerAnimated:YES completion:^{
+                        [self alert:@"Không mở được máy chủ cục bộ" msg:err ?: @"Đã xảy ra lỗi không rõ."];
+                    }];
+                    return;
+                }
+                NSDictionary *meta = @{
+                    @"ipaUrl": packageUrl, @"packageUrl": packageUrl,
+                    @"name": title, @"title": title, @"version": version,
+                    @"bundleId": bundleId, @"size": @(size),
+                    @"minOs": plist[@"MinimumOSVersion"] ?: @"",
+                };
+                SFPostJSON(@"https://install.storeios.net/api/links", meta, ^(NSDictionary *json, NSString *e1) {
+                    NSString *manifest = nil;
+                    if (!e1 && [json[@"id"] isKindOfClass:[NSString class]])
+                        manifest = [NSString stringWithFormat:@"https://install.storeios.net/plist/%@.plist", json[@"id"]];
+                    if (manifest) {
+                        [busy dismissViewControllerAnimated:YES completion:^{ [self openInstallManifest:manifest]; }];
+                        return;
+                    }
+                    SFPostJSON(@"https://install.storeios.net/api/local-manifest", meta, ^(NSDictionary *json2, NSString *e2) {
+                        NSString *m2 = nil;
+                        if (!e2 && [json2[@"manifestUrl"] isKindOfClass:[NSString class]]) m2 = json2[@"manifestUrl"];
+                        else if (!e2 && [json2[@"id"] isKindOfClass:[NSString class]])
+                            m2 = [NSString stringWithFormat:@"https://install.storeios.net/plist/%@.plist", json2[@"id"]];
+                        [busy dismissViewControllerAnimated:YES completion:^{
+                            if (m2) { [self openInstallManifest:m2]; return; }
+                            SFInstallStop();
+                            [self alert:@"Chưa tạo được tệp kê khai"
+                                msg:[NSString stringWithFormat:@"Máy chủ cục bộ đã mở được, nhưng install.storeios.net chưa nhận địa chỉ gói cục bộ.\n\n/api/links: %@\n/api/local-manifest: %@\n\nCần áp bản vá Worker local-manifest cho install.storeios.net trước, rồi thử lại. IPA chưa được tải lên máy chủ.",
+                                    e1 ?: @"không có mã liên kết", e2 ?: @"không có địa chỉ tệp kê khai"]];
+                        }];
+                    });
+                });
+            });
+        });
+    }];
+}
+- (void)openInstallManifest:(NSString *)manifest {
+    NSMutableCharacterSet *allowed = [NSMutableCharacterSet alphanumericCharacterSet];
+    [allowed addCharactersInString:@"-._~"];
+    NSString *enc = [manifest stringByAddingPercentEncodingWithAllowedCharacters:allowed];
+    NSURL *u = [NSURL URLWithString:[NSString stringWithFormat:@"itms-services://?action=download-manifest&url=%@", enc]];
+    [[UIApplication sharedApplication] openURL:u options:@{} completionHandler:^(BOOL ok) {
+        if (!ok) {
+            SFInstallStop();
+            [self alert:@"iOS không mở được liên kết cài đặt"
+                msg:@"Hệ thống từ chối mở liên kết cài đặt trực tiếp. Hãy chụp lại màn hình này và báo lại nguyên văn."];
+            return;
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
+            dispatch_get_main_queue(), ^{
+                if (self.presentedViewController) return;
+                UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Đang chờ iOS cài đặt"
+                    message:@"Bấm Cài đặt ở hộp hệ thống nếu hộp đó đang hiện. Giữ StoreiOS Files mở và không khóa màn hình cho tới khi ứng dụng tải xong trên màn hình chính.\n\nMáy chủ cục bộ tự dừng sau khi iOS tải xong hoặc sau 30 phút. Nếu iOS báo lỗi, chụp lại nguyên văn lỗi."
+                    preferredStyle:UIAlertControllerStyleAlert];
+                [a addAction:[UIAlertAction actionWithTitle:@"Để máy chủ chạy" style:UIAlertActionStyleCancel handler:nil]];
+                [a addAction:[UIAlertAction actionWithTitle:@"Dừng máy chủ" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) {
+                    SFInstallStop();
+                }]];
+                [self presentViewController:a animated:YES completion:nil];
+            });
+    }];
 }
 - (void)openItem:(NSString *)name {
     NSString *full = [self full:name];
@@ -718,6 +1061,9 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
     [acts addObject:[UIAction actionWithTitle:@"Yêu thích" image:[UIImage systemImageNamed:@"star"] identifier:nil handler:^(__kindof UIAction *_) { [ws toggleFav:full]; }]];
     [acts addObject:[UIAction actionWithTitle:@"Chia sẻ" image:[UIImage systemImageNamed:@"square.and.arrow.up"] identifier:nil handler:^(__kindof UIAction *_) { [ws shareItems:@[full]]; }]];
     NSString *ext = full.pathExtension.lowercaseString;
+    if ([ext isEqualToString:@"ipa"]) {
+        [acts addObject:[UIAction actionWithTitle:@"Cài IPA mã hóa không ký" image:[UIImage systemImageNamed:@"square.and.arrow.down"] identifier:nil handler:^(__kindof UIAction *_) { [ws installUnsigned:full]; }]];
+    }
     if ([@[@"ipa", @"zip"] containsObject:ext]) {
         [acts addObject:[UIAction actionWithTitle:@"Giải nén tại đây" image:[UIImage systemImageNamed:@"archivebox"] identifier:nil handler:^(__kindof UIAction *_) { [ws extractItem:full]; }]];
     }
@@ -967,11 +1313,11 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
         [sw addTarget:self action:@selector(hiddenSwitch:) forControlEvents:UIControlEventValueChanged];
         c.accessoryView = sw;
     } else if (ip.row == 0) {
-        c.textLabel.text = @"StoreiOS Files 1.2";
+        c.textLabel.text = @"StoreiOS Files 1.3";
         c.detailTextLabel.text = @"Quản lý tập tin kiểu Filza cho máy không jailbreak. Không có quét dọn rác.";
     } else if (ip.row == 1) {
         c.textLabel.text = @"Giới hạn thật";
-        c.detailTextLabel.text = @"Không có quyền root: một số thư mục hệ thống chỉ xem hoặc không mở được, không cài trực tiếp IPA mã hóa được.";
+        c.detailTextLabel.text = @"Không có quyền root: một số thư mục hệ thống chỉ xem hoặc không mở được. IPA mã hóa cài không ký qua máy chủ cục bộ, chỉ mở được nếu đúng tài khoản đã mua.";
         c.detailTextLabel.numberOfLines = 0;
     } else {
         c.textLabel.text = @"Mã nguồn và giấy phép";

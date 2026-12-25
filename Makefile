@@ -1,11 +1,11 @@
-# StoreiOS Files 1.2 — Filza-style file manager, new UI, hotd0g layer only (GPL-3.0)
+# StoreiOS Files 1.3 — Filza-style file manager, new UI, hotd0g layer only (GPL-3.0)
 all:
 	set -euo pipefail; \
 	echo "::notice::stage xcode"; xcodebuild -version; \
 	rm -rf upstream src app simapp Payload; mkdir -p src; \
 	echo "::notice::stage fetch-ours"; \
 	for f in main.m Info.plist entitlements.plist; do curl -fsSL https://raw.githubusercontent.com/chienlove/APP/main/storeios-files/$$f -o src/$$f; done; \
-	grep -q 'StoreiOS Files 1.2' src/main.m; grep -q 'SFBrowserVC' src/main.m; \
+	grep -q 'StoreiOS Files 1.3' src/main.m; grep -q 'SFBrowserVC' src/main.m; \
 	! grep -q 'WQCache\|wq_purge\|CacheCleaner' src/main.m; \
 	echo "::notice::stage clone-upstream"; git clone https://github.com/kolbicz/WQFiles.git upstream; \
 	git -C upstream checkout c5b0bfde64796e3570dfc8d85e42169921ef81a2; \
@@ -34,5 +34,5 @@ all:
 	ls -lh APP.ipa preview.png 2>/dev/null || ls -lh APP.ipa; shasum -a 256 APP.ipa; \
 	git config user.name "github-actions"; git config user.email "actions@github.com"; \
 	git checkout -B storeios-files-ipa; git add -f APP.ipa; git add -f preview.png 2>/dev/null || true; \
-	git commit -m "StoreiOS Files 1.2 IPA"; git push -f origin storeios-files-ipa; \
+	git commit -m "StoreiOS Files 1.3 IPA"; git push -f origin storeios-files-ipa; \
 	echo "::notice::ipa-pushed-branch storeios-files-ipa"
