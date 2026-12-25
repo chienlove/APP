@@ -237,7 +237,7 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
 
 @implementation SFBrowserVC {
     UITableView *_table; UICollectionView *_grid;
-    UIScrollView *_crumbs; UISearchBar *_search;
+    UIScrollView *_crumbs; UISearchBar *_search; UIView *_sortBar;
     NSArray<NSString *> *_names; NSArray<NSString *> *_shown;
     NSInteger _sort; BOOL _gridMode; BOOL _showHidden;
     NSMutableArray<NSString *> *_clip; BOOL _clipCut;
@@ -261,7 +261,7 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
     _search.placeholder = @"Tìm trong thư mục";
     _search.delegate = self;
     [self.view addSubview:_search];
-    UIView *sortBar = [[UIView alloc] initWithFrame:CGRectMake(0, 84, self.view.bounds.size.width, 36)];
+    UIView *sortBar = [[UIView alloc] initWithFrame:CGRectMake(0, 84, self.view.bounds.size.width, 36)]; _sortBar = sortBar;
     sortBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     sortBar.backgroundColor = [UIColor systemBackgroundColor];
     [self.view addSubview:sortBar];
@@ -307,6 +307,19 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
     _table.refreshControl = rc;
     [self reload];
 }
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGFloat top = self.view.safeAreaInsets.top;
+    CGFloat w = self.view.bounds.size.width;
+    CGFloat h = self.view.bounds.size.height;
+    _crumbs.frame = CGRectMake(0, top, w, 36);
+    _search.frame = CGRectMake(0, top + 36, w, 48);
+    _sortBar.frame = CGRectMake(0, top + 84, w, 36);
+    CGRect body = CGRectMake(0, top + 120, w, h - top - 120);
+    _table.frame = body;
+    _grid.frame = body;
+}
 - (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self buildCrumbs]; }
 - (void)buildCrumbs {
     for (UIView *v in _crumbs.subviews) [v removeFromSuperview];
@@ -336,7 +349,7 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
     }
     _crumbs.contentSize = CGSizeMake(x + 8, 36);
     [_crumbs setContentOffset:CGPointMake(MAX(0, x - _crumbs.bounds.size.width), 0) animated:NO];
-    self.title = self.path.lastPathComponent.length ? self.path.lastPathComponent : @"/";
+    self.navigationItem.title = self.path.lastPathComponent.length ? self.path.lastPathComponent : @"/";
 }
 - (void)crumbTap:(UIButton *)b {
     NSString *p = objc_getAssociatedObject(b, "p");
