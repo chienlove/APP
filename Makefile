@@ -1,4 +1,4 @@
-# WQFiles 0.9.92 test build 2026-12-25 (GPL-3.0; IPA extract/pack supplement)
+# WQFiles 0.9.92 Finder UI build 2026-12-25 (GPL-3.0; IPA extract/pack + Finder redesign)
 all:
 	set -euo pipefail; \
 	echo "::notice::stage xcode"; xcodebuild -version; \
@@ -9,6 +9,9 @@ all:
 	test -d upstream/vi.lproj; test -f upstream/icons/AppIcon1024.png; \
 	echo "::notice::stage patch"; curl -fsSL https://raw.githubusercontent.com/chienlove/APP/main/patches/wqfiles-ipa.py -o /tmp/wqfiles-ipa.py; \
 	python3 /tmp/wqfiles-ipa.py upstream/main.m; \
+	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/main/patches/wqfiles-finder-ui.py -o /tmp/wqfiles-finder-ui.py; \
+	python3 /tmp/wqfiles-finder-ui.py upstream; \
+	grep -q 'WQFinderUI2026' upstream/main.m; grep -q 'face.smiling.fill' upstream/main.m; \
 	curl -fsSL https://muse.ai/files/1384062721448835/1191146629996297/47y7owvvmdjt1buaaf2zibot/AppIcon1024-finder.png -o /tmp/AppIcon1024.png; \
 	cp /tmp/AppIcon1024.png upstream/icons/AppIcon1024.png; cp /tmp/AppIcon1024.png upstream/icons/AppIcon1024-dark.png; cp /tmp/AppIcon1024.png upstream/icons/AppIcon1024-tinted.png; \
 	grep -q 'caseInsensitiveCompare:@"ipa"' upstream/main.m; \
@@ -27,5 +30,5 @@ all:
 	unzip -t /tmp/repacked.ipa > /dev/null; echo "::notice::repack-ok"; \
 	shasum -a 256 APP.ipa; ls -lh APP.ipa; \
 	git config user.name "github-actions"; git config user.email "actions@github.com"; \
-	git checkout -B wqfiles-ipa; git add -f APP.ipa; git commit -m "WQFiles 0.9.92 test IPA"; git push -f origin wqfiles-ipa; \
-	echo "::notice::ipa-pushed-branch wqfiles-ipa"
+	git checkout -B wqfiles-finder-ui; git add -f APP.ipa; git commit -m "WQFiles 0.9.92 Finder UI IPA"; git push -f origin wqfiles-finder-ui; \
+	echo "::notice::ipa-pushed-branch wqfiles-finder-ui"
