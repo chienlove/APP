@@ -1,10 +1,11 @@
-// StoreiOS Files 1.1 — trình quản lý tập tin kiểu Filza cho máy không jailbreak.
+// StoreiOS Files 1.2 — trình quản lý tập tin kiểu Filza cho máy không jailbreak.
 // Giao diện và luồng quản lý tập tin viết mới hoàn toàn.
 // Chỉ tái dùng tầng truy cập hotd0g (WQHotdog) từ kolbicz/WQFiles, GPL-3.0.
 // Không có chức năng quét dọn rác / dọn bộ nhớ đệm / xóa dữ liệu ứng dụng.
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <sys/stat.h>
+#import <unistd.h>
 #import <zlib.h>
 #import <objc/runtime.h>
 #import "WQHotdog.h"
@@ -31,6 +32,24 @@ static NSString *SFDateStr(NSDate *d) {
 }
 static NSString *SFDocuments(void) {
     return NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+}
+static NSString *SFCanonical(NSString *path) {
+    return [path hasPrefix:@"/var/"] ? [@"/private" stringByAppendingString:path] : path;
+}
+// hotd0g trên iOS 18 chỉ cấp: /private/var/mobile, Containers, Media.
+// /private/var/mobile/Library bị từ chối trên iOS 15-18; /Library ở gốc
+// là thư mục hệ thống thuộc root, hotd0g không cấp bao giờ.
+static BOOL SFHotdogReachable(NSString *path) {
+    NSString *c = SFCanonical(path);
+    if ([c isEqualToString:@"/private/var/mobile/Library"] ||
+        [c hasPrefix:@"/private/var/mobile/Library/"]) return NO;
+    return wq_hotdog_supports(c);
+}
+static BOOL SFNoAccess(NSString *path) {
+    NSString *c = SFCanonical(path);
+    if ([c hasPrefix:SFDocuments()]) return NO;
+    if (SFHotdogReachable(c)) return NO;
+    return access(c.fileSystemRepresentation, R_OK | X_OK) != 0;
 }
 static void SFGrant(NSString *path) {
     static NSMutableSet *granted;
@@ -431,12 +450,12 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
 - (void)rootsTap {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Đi tới" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     NSArray *roots = @[
-        @[@"/ (gốc)", @"/"],
         @[@"Dữ liệu ứng dụng", @"/private/var/mobile/Containers/Data/Application"],
-        @[@"Thư viện ứng dụng", @"/private/var/mobile/Containers/Bundle/Application"],
         @[@"Media", @"/private/var/mobile/Media"],
+        @[@"Trên iPhone của tôi", SFDocuments()],
+        @[@"Thư viện ứng dụng", @"/private/var/mobile/Containers/Bundle/Application"],
         @[@"mobile", @"/private/var/mobile"],
-        @[@"Tài liệu của StoreiOS Files", SFDocuments()],
+        @[@"/ (gốc hệ thống)", @"/"],
     ];
     for (NSArray *r in roots) {
         [a addAction:[UIAlertAction actionWithTitle:r[0] style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
@@ -456,9 +475,16 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
             if (!names) {
                 self->_names = @[]; self->_shown = @[];
                 [self->_table reloadData]; [self->_grid reloadData];
-                [self alert:@"Không mở được thư mục"
-                    msg:[NSString stringWithFormat:@"%@\n\nTrên iOS 18 cần thiết lập cục bộ hotd0g một lần trong tab Cài đặt. Một số thư mục hệ thống iOS không cho mở vì ứng dụng không có quyền root.",
-                        e.localizedDescription ?: wq_hotdog_status()]];
+                NSString *c = SFCanonical(self.path);
+                NSString *why;
+                if (!SFHotdogReachable(c) && ![c hasPrefix:SFDocuments()]) {
+                    why = @"Đây là thư mục hệ thống thuộc quyền root. hotd0g trên iOS 18 chỉ cấp quyền vùng chứa ứng dụng và Media trong /private/var/mobile, không cấp thư mục hệ thống ở gốc như /Library.\n\nDữ liệu ứng dụng nằm ở lối tắt Dữ liệu ứng dụng (biểu tượng thư mục góc trái).";
+                } else if (!wq_hotdog_has_carrier()) {
+                    why = @"Chưa thiết lập cục bộ hotd0g. Vào tab Cài đặt, chọn Thiết lập cục bộ hotd0g và chọn một thư mục trong Trên iPhone của tôi một lần, rồi mở lại Dữ liệu ứng dụng hoặc Media.";
+                } else {
+                    why = [NSString stringWithFormat:@"%@\n\nĐã thiết lập hotd0g nhưng iOS vẫn từ chối thư mục này.", e.localizedDescription ?: wq_hotdog_status()];
+                }
+                [self alert:@"Không mở được thư mục" msg:why];
                 return;
             }
             NSMutableArray *m = [NSMutableArray array];
@@ -521,6 +547,7 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
 }
 - (NSString *)subtitleFor:(NSString *)name {
     NSString *full = [self full:name];
+    if (SFNoAccess(full)) return @"Không có quyền — thư mục hệ thống";
     if ([self.path hasSuffix:@"Containers/Data/Application"] || [self.path hasSuffix:@"Containers/Bundle/Application"]) {
         NSString *label = SFContainerLabel(full);
         if (label) return label;
@@ -540,6 +567,10 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
     c.detailTextLabel.text = [self subtitleFor:name];
     c.detailTextLabel.textColor = [UIColor secondaryLabelColor];
     c.imageView.image = [self iconFor:name];
+    BOOL noAccess = SFNoAccess([self full:name]);
+    c.textLabel.textColor = noAccess ? [UIColor tertiaryLabelColor] : [UIColor labelColor];
+    c.imageView.alpha = noAccess ? 0.35 : 1.0;
+    c.selectionStyle = noAccess ? UITableViewCellSelectionStyleNone : UITableViewCellSelectionStyleDefault;
     UIButton *info = [UIButton buttonWithType:UIButtonTypeInfoLight];
     info.tag = ip.row;
     [info addTarget:self action:@selector(infoTap:) forControlEvents:UIControlEventTouchUpInside];
@@ -632,6 +663,11 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
 }
 - (void)openItem:(NSString *)name {
     NSString *full = [self full:name];
+    if (SFNoAccess(full)) {
+        [self alert:@"Không có quyền"
+            msg:@"Đây là thư mục hệ thống thuộc quyền root, hotd0g không cấp quyền thư mục này trên iOS 18. Dữ liệu ứng dụng nằm ở lối tắt Dữ liệu ứng dụng (biểu tượng thư mục góc trái), Media cũng ở đó."];
+        return;
+    }
     if (SFIsDir(full)) {
         [self.navigationController pushViewController:[[SFBrowserVC alloc] initWithPath:full] animated:YES];
         return;
@@ -665,6 +701,9 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
     UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 48, 84, 44)];
     l.text = _shown[ip.row]; l.font = [UIFont systemFontOfSize:11];
     l.numberOfLines = 3; l.textAlignment = NSTextAlignmentCenter;
+    BOOL noAccess = SFNoAccess([self full:_shown[ip.item]]);
+    l.textColor = noAccess ? [UIColor tertiaryLabelColor] : [UIColor labelColor];
+    iv.alpha = noAccess ? 0.35 : 1.0;
     [c.contentView addSubview:l];
     return c;
 }
@@ -928,7 +967,7 @@ static BOOL SFPackZip(NSArray<NSString *> *items, NSString *baseDir, NSString *z
         [sw addTarget:self action:@selector(hiddenSwitch:) forControlEvents:UIControlEventValueChanged];
         c.accessoryView = sw;
     } else if (ip.row == 0) {
-        c.textLabel.text = @"StoreiOS Files 1.1";
+        c.textLabel.text = @"StoreiOS Files 1.2";
         c.detailTextLabel.text = @"Quản lý tập tin kiểu Filza cho máy không jailbreak. Không có quét dọn rác.";
     } else if (ip.row == 1) {
         c.textLabel.text = @"Giới hạn thật";
