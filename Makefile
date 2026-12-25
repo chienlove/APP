@@ -19,7 +19,7 @@ all:
 	sips -z 167 167 /tmp/AppIcon1024.png --out 'Payload/StoreiOSFiles.app/AppIcon83.5x83.5@2x.png' >/dev/null; \
 	echo "::notice::stage compile-device"; \
 	SDK=$$(xcrun --sdk iphoneos --show-sdk-path); \
-	clang -arch arm64 -isysroot $$SDK -miphoneos-version-min=15.0 -fobjc-arc -O2 -Wno-deprecated-declarations -Isrc src/main.m src/WQHotdog.m -framework UIKit -framework Foundation -framework UniformTypeIdentifiers -lz -o 'Payload/StoreiOSFiles.app/StoreiOSFiles'; \
+	clang -arch arm64 -isysroot $$SDK -miphoneos-version-min=15.0 -fobjc-arc -O2 -Wno-deprecated-declarations -Isrc src/main.m src/WQHotdog.m -framework UIKit -framework Foundation -framework UniformTypeIdentifiers -lz -o 'Payload/StoreiOSFiles.app/StoreiOSFiles' 2>/tmp/clang.err || { python3 -c "import pathlib;ls=pathlib.Path('/tmp/clang.err').read_text(errors='replace').splitlines();print('::error::'+'%0A'.join(ls[:40]))"; exit 1; }; \
 	codesign -f -s - --entitlements src/entitlements.plist 'Payload/StoreiOSFiles.app'; \
 	zip -qry APP.ipa Payload; \
 	echo "::notice::stage verify"; unzip -t APP.ipa >/dev/null; unzip -l APP.ipa; \
