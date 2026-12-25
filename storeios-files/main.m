@@ -555,7 +555,7 @@ static void SFPostJSON(NSString *url, NSDictionary *body,
 }
 @end
 
-@interface SFBrowserVC : UIViewController <UITableViewDataSource, UITableViewDelegate, UICollectionViewDataSource, UICollectionViewDelegate, UISearchBarDelegate>
+@interface SFBrowserVC : UIViewController <UITableViewDataSource, UITableViewDelegate, UICollectionViewDataSource, UICollectionViewDelegate, UISearchBarDelegate, UIDocumentPickerDelegate>
 @property (nonatomic, copy) NSString *path;
 @end
 
@@ -1204,9 +1204,10 @@ static void SFPostJSON(NSString *url, NSDictionary *body,
 - (void)selShare { if ([self selectedPaths].count) [self shareItems:[self selectedPaths]]; }
 - (void)selDelete { if ([self selectedPaths].count) [self confirmDelete:[self selectedPaths]]; }
 - (void)addTap {
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Tạo mới / Dán" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Tạo mới / Nhập / Dán" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
     [a addAction:[UIAlertAction actionWithTitle:@"Thư mục mới" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self createItem:YES]; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"Tập tin mới" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self createItem:NO]; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Nhập từ Tệp" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) { [self importTap]; }]];
     NSArray *clip = SFStore(@"clipboard");
     if (clip.count) {
         BOOL cut = [[NSUserDefaults standardUserDefaults] boolForKey:@"clipCut"];
@@ -1216,6 +1217,95 @@ static void SFPostJSON(NSString *url, NSDictionary *body,
     [a addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
     a.popoverPresentationController.barButtonItem = self.navigationItem.rightBarButtonItems.lastObject;
     [self presentViewController:a animated:YES completion:nil];
+}
+- (void)importTap {
+    UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc]
+        initForOpeningContentTypes:@[UTTypeItem] asCopy:YES];
+    p.delegate = self;
+    p.allowsMultipleSelection = YES;
+    [self presentViewController:p animated:YES completion:nil];
+}
+- (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    if (!urls.count) return;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSMutableArray<NSURL *> *conflicts = [NSMutableArray array];
+    for (NSURL *u in urls) {
+        NSString *dest = [self.path stringByAppendingPathComponent:u.lastPathComponent];
+        if ([fm fileExistsAtPath:dest]) [conflicts addObject:u];
+    }
+    if (!conflicts.count) { [self performImport:urls mode:0]; return; }
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (NSURL *u in conflicts) [names addObject:u.lastPathComponent];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Tập tin đã tồn tại"
+        message:[NSString stringWithFormat:@"%lu tập tin trùng tên trong thư mục đang mở:\n%@\n\nGhi đè sẽ thay thế tập tin cũ. Đổi tên sẽ giữ cả hai, tập tin mới thêm số ở cuối tên.",
+            (unsigned long)conflicts.count, [names componentsJoinedByString:@"\n"]]
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Ghi đè" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *_) {
+        [self performImport:urls mode:1];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Đổi tên" style:UIAlertActionStyleDefault handler:^(UIAlertAction *_) {
+        [self performImport:urls mode:2];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Hủy nhập" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+- (void)performImport:(NSArray<NSURL *> *)urls mode:(NSInteger)mode {
+    NSString *dir = self.path;
+    UIAlertController *busy = [UIAlertController alertControllerWithTitle:@"Đang nhập tập tin…"
+        message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [self presentViewController:busy animated:YES completion:^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSFileManager *fm = [NSFileManager defaultManager];
+            SFGrant(dir);
+            NSUInteger okCount = 0;
+            NSMutableArray<NSString *> *fails = [NSMutableArray array];
+            for (NSURL *u in urls) {
+                BOOL scoped = [u startAccessingSecurityScopedResource];
+                NSString *dest = [dir stringByAppendingPathComponent:u.lastPathComponent];
+                NSError *e = nil;
+                if ([fm fileExistsAtPath:dest]) {
+                    if (mode == 1) {
+                        SFGrant(dest);
+                        if (![fm removeItemAtPath:dest error:&e]) {
+                            [fails addObject:[NSString stringWithFormat:@"%@: %@", u.lastPathComponent,
+                                e.localizedDescription ?: @"không xóa được tập tin cũ"]];
+                            if (scoped) [u stopAccessingSecurityScopedResource];
+                            continue;
+                        }
+                    } else {
+                        NSString *base = u.lastPathComponent.stringByDeletingPathExtension;
+                        NSString *ext = u.pathExtension;
+                        NSInteger n = 2;
+                        do {
+                            NSString *nn = ext.length
+                                ? [NSString stringWithFormat:@"%@ %ld.%@", base, (long)n, ext]
+                                : [NSString stringWithFormat:@"%@ %ld", base, (long)n];
+                            dest = [dir stringByAppendingPathComponent:nn];
+                            n++;
+                        } while ([fm fileExistsAtPath:dest]);
+                    }
+                }
+                if ([fm copyItemAtPath:u.path toPath:dest error:&e]) okCount++;
+                else [fails addObject:[NSString stringWithFormat:@"%@: %@", u.lastPathComponent,
+                    e.localizedDescription ?: @"iOS từ chối ghi vào thư mục này"]];
+                if (scoped) [u stopAccessingSecurityScopedResource];
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [busy dismissViewControllerAnimated:YES completion:^{
+                    [self reload];
+                    if (fails.count) {
+                        [self alert:@"Nhập chưa trọn"
+                            msg:[NSString stringWithFormat:@"Đã nhập %lu tập tin vào thư mục đang mở.\n\nKhông nhập được:\n%@",
+                                (unsigned long)okCount, [fails componentsJoinedByString:@"\n"]]];
+                    } else {
+                        [self alert:@"Đã nhập xong"
+                            msg:[NSString stringWithFormat:@"Đã nhập %lu tập tin vào thư mục đang mở.",
+                                (unsigned long)okCount]];
+                    }
+                }];
+            });
+        });
+    }];
 }
 - (void)createItem:(BOOL)dir {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:dir ? @"Thư mục mới" : @"Tập tin mới" message:nil preferredStyle:UIAlertControllerStyleAlert];
