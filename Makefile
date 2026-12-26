@@ -1,4 +1,4 @@
-# SideStore vi4.7-direct8 test 2026-12-26 (direct7 + GrandSlam app headers, anisette identity retry, leftover translation)
+# SideStore vi4.7-direct8 test 2026-12-26 (direct7 + GrandSlam app headers, anisette identity retry, leftover translation, retry)
 all:
 	set -euo pipefail; \
 	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
