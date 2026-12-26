@@ -1,6 +1,6 @@
 --- a/Sources/DeveloperPortal/Authentication.swift
 +++ b/Sources/DeveloperPortal/Authentication.swift
-@@ -316,13 +316,21 @@ public extension DeveloperPortal {
+@@ -316,14 +316,21 @@ public extension DeveloperPortal {
          var request = URLRequest(url: requestURL)
          request.httpMethod = "POST"
          request.httpBody = plistData
