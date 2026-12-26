@@ -1,38 +1,65 @@
-# StoreiOS Files 1.3 — Filza-style file manager, new UI, hotd0g layer only (GPL-3.0)
+# SideStore vi4.7-direct7 test 2026-12-26 (direct6 + mixed pairing auto-Lockdown for iOS 26/27, default off)
 all:
 	set -euo pipefail; \
-	echo "::notice::stage xcode"; xcodebuild -version; \
-	rm -rf upstream src app simapp Payload; mkdir -p src; \
-	echo "::notice::stage fetch-ours"; \
-	for f in main.m Info.plist entitlements.plist; do curl -fsSL https://raw.githubusercontent.com/chienlove/APP/main/storeios-files/$$f -o src/$$f; done; \
-	grep -q 'StoreiOS Files 1.3' src/main.m; grep -q 'SFBrowserVC' src/main.m; \
-	! grep -q 'WQCache\|wq_purge\|CacheCleaner' src/main.m; \
-	echo "::notice::stage clone-upstream"; git clone https://github.com/kolbicz/WQFiles.git upstream; \
-	git -C upstream checkout c5b0bfde64796e3570dfc8d85e42169921ef81a2; \
-	cp upstream/WQHotdog.h upstream/WQHotdog.m upstream/WQAccess.h upstream/WQAccessSafety.h upstream/WQLocalization.h upstream/WQLaunchServices.h upstream/LICENSE src/; \
-	ls src; test ! -e src/WQCache.m; test ! -e src/main.m.orig; \
-	curl -fsSL https://muse.ai/files/1384062721448835/1191146629996297/47y7owvvmdjt1buaaf2zibot/AppIcon1024-finder.png -o /tmp/AppIcon1024.png; \
-	mkdir -p 'Payload/StoreiOSFiles.app'; cp src/Info.plist src/LICENSE 'Payload/StoreiOSFiles.app/'; \
-	sips -z 120 120 /tmp/AppIcon1024.png --out 'Payload/StoreiOSFiles.app/AppIcon60x60@2x.png' >/dev/null; \
-	sips -z 180 180 /tmp/AppIcon1024.png --out 'Payload/StoreiOSFiles.app/AppIcon60x60@3x.png' >/dev/null; \
-	sips -z 152 152 /tmp/AppIcon1024.png --out 'Payload/StoreiOSFiles.app/AppIcon76x76@2x.png' >/dev/null; \
-	sips -z 167 167 /tmp/AppIcon1024.png --out 'Payload/StoreiOSFiles.app/AppIcon83.5x83.5@2x.png' >/dev/null; \
-	echo "::notice::stage compile-device"; \
-	SDK=$$(xcrun --sdk iphoneos --show-sdk-path); \
-	clang -arch arm64 -isysroot $$SDK -miphoneos-version-min=15.0 -fobjc-arc -O2 -Wno-deprecated-declarations -Isrc src/main.m src/WQHotdog.m -framework UIKit -framework Foundation -framework UniformTypeIdentifiers -framework Security -lz -o 'Payload/StoreiOSFiles.app/StoreiOSFiles' 2>/tmp/clang.err || { python3 -c "import pathlib;ls=pathlib.Path('/tmp/clang.err').read_text(errors='replace').splitlines();print('::error::'+'%0A'.join(ls[:40]))"; exit 1; }; \
-	codesign -f -s - --entitlements src/entitlements.plist 'Payload/StoreiOSFiles.app'; \
-	zip -qry APP.ipa Payload; \
-	echo "::notice::stage verify"; unzip -t APP.ipa >/dev/null; unzip -l APP.ipa; \
-	/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' 'Payload/StoreiOSFiles.app/Info.plist'; \
-	/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' 'Payload/StoreiOSFiles.app/Info.plist'; \
-	echo "::notice::stage preview-sim"; \
-	mkdir -p simapp/StoreiOSFiles.app; cp -R Payload/StoreiOSFiles.app/. simapp/StoreiOSFiles.app/; \
-	SSDK=$$(xcrun --sdk iphonesimulator --show-sdk-path); \
-	clang -arch x86_64 -isysroot $$SSDK -mios-simulator-version-min=15.0 -fobjc-arc -O2 -Wno-deprecated-declarations -Isrc src/main.m src/WQHotdog.m -framework UIKit -framework Foundation -framework UniformTypeIdentifiers -framework Security -lz -o simapp/StoreiOSFiles.app/StoreiOSFiles || echo '::warning::sim compile failed'; \
-	DEV=$$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'); echo "sim device $$DEV"; \
-	if [ -n "$$DEV" ]; then xcrun simctl boot $$DEV || true; xcrun simctl bootstatus $$DEV -b || true; xcrun simctl install $$DEV simapp/StoreiOSFiles.app || true; xcrun simctl launch $$DEV net.storeios.files || true; sleep 4; xcrun simctl io $$DEV screenshot preview.png || true; fi; \
-	ls -lh APP.ipa preview.png 2>/dev/null || ls -lh APP.ipa; shasum -a 256 APP.ipa; \
+	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
+	rm -rf upstream; \
+	echo "::notice::stage clone"; git clone --filter=blob:none https://github.com/SideStore/SideStore.git upstream; \
+	git -C upstream checkout 613382511840fe3a8bcbb604eeb16edee492ce8e; \
+	echo "::notice::stage submodule"; git -C upstream submodule update --init --recursive; \
+	actual="$$(git -C upstream/Dependencies/minimuxer rev-parse HEAD)"; \
+	echo "minimuxer HEAD: $$actual"; \
+	test "$$actual" = "f7799c48a95a09ec4c94a8df58b0a55e0d8bb2bb"; \
+	echo "::notice::stage patch"; curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/minimuxer-heartbeat.patch -o /tmp/minimuxer-heartbeat.patch; \
+	git -C upstream/Dependencies/minimuxer apply --check /tmp/minimuxer-heartbeat.patch; \
+	git -C upstream/Dependencies/minimuxer apply /tmp/minimuxer-heartbeat.patch; \
+	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/sidestore-vi.patch -o /tmp/sidestore-vi.patch; \
+	git -C upstream apply --check /tmp/sidestore-vi.patch; \
+	git -C upstream apply /tmp/sidestore-vi.patch; \
+	grep -Fq 'Mac OS X;26.6;25F84' upstream/SideStore/AppConstants.swift; \
+	grep -Fq 'let resolvedClientInfo   = AppConstants.Anisette.defaultClientInfo' upstream/SideStore/Core/Anisette/AnisetteConfigManager.swift; \
+	grep -Fq 'useOnDeviceAnisette): false' 'upstream/AltStore/Core/Extensions/UserDefaults+AltStore.swift'; \
+	grep -Fq 'Việt hóa: Chien Love' upstream/AltStore/Settings/SettingsViewController.swift; \
+	grep -Fq 'holdLockdownHeartbeat(serviceName: serviceName)' upstream/Dependencies/minimuxer/DeviceGateway/idevice/IdeviceGateway.swift; \
+	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/minimuxer-direct.patch -o /tmp/minimuxer-direct.patch; \
+	git -C upstream/Dependencies/minimuxer apply --check /tmp/minimuxer-direct.patch; \
+	git -C upstream/Dependencies/minimuxer apply /tmp/minimuxer-direct.patch; \
+	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/sidestore-direct.patch -o /tmp/sidestore-direct.patch; \
+	git -C upstream apply --check /tmp/sidestore-direct.patch; \
+	git -C upstream apply /tmp/sidestore-direct.patch; \
+	grep -Fq 'case directLocal' upstream/Dependencies/minimuxer/Sources/MinimuxerApi.swift; \
+	grep -Fq 'IPV6_BOUND_IF' upstream/Dependencies/minimuxer/Sources/Services/DirectLockdownProxy.swift; \
+	grep -Fq '::ffff:' upstream/Dependencies/minimuxer/Sources/Services/NetworkObserverService.swift; \
+	grep -Fq 'Kết nối trực tiếp không VPN' 'upstream/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift'; \
+	grep -Fq 'useDirectConnection): false' 'upstream/AltStore/Core/Extensions/UserDefaults+AltStore.swift'; \
+	grep -Fq 'refreshDirectStatus' 'upstream/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift'; \
+	grep -Fq '.padding(.top, 16)' 'upstream/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift'; \
+	grep -Fq '.background(Color(.systemGroupedBackground))' 'upstream/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift'; \
+	grep -Fq 'SideStore không kết nối được tới điểm cuối của thiết bị' upstream/SideStore/Core/Operations/Errors/OperationError.swift; \
+	grep -Fq '!ConnectionConfig.shared.useDirectConnection' upstream/SideStore/Core/Operations/PipelineRunner.swift; \
+	grep -Fq 'profileDates' upstream/SideStore/Core/Operations/StandaloneOperations/InjectBatchProfilesOperation.swift; \
+	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/sidestore-direct7.patch -o /tmp/sidestore-direct7.patch; \
+	git -C upstream apply --check /tmp/sidestore-direct7.patch; \
+	git -C upstream apply /tmp/sidestore-direct7.patch; \
+	grep -Fq 'ensureLockdownRecordAvailable' upstream/SideStore/Core/Pairing/PairingFileManager.swift; \
+	grep -Fq 'Chỉ Remote Pairing' 'upstream/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift'; \
+	grep -Fq 'profileInstall=success' upstream/SideStore/Core/DeviceApi/MinimuxerWrapper.swift; \
+	grep -Fq 'Việt hóa: Chien Love' upstream/AltStore/Settings/SettingsViewController.swift; \
+	echo "::notice::stage tools"; mkdir -p /tmp/tools; arch="$$(uname -m)"; case "$$arch" in arm64) asset=ldid_macosx_arm64;; x86_64) asset=ldid_macosx_x86_64;; *) echo "::error::unsupported arch $$arch"; exit 1;; esac; curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$$asset" -o /tmp/tools/ldid; chmod +x /tmp/tools/ldid; printf '#!/bin/sh\nexec cat\n' > /tmp/tools/xcbeautify; chmod +x /tmp/tools/xcbeautify; export PATH="/tmp/tools:$$PATH"; command -v ldid; command -v xcbeautify; ldid 2>&1 | head -1 || true; \
+	echo "::notice::stage build"; cd upstream; \
+	version="$$(python3 scripts/ci/workflow.py get-marketing-version)"; \
+	python3 scripts/ci/workflow.py set-marketing-version "$${version}-vi4.7-direct7"; \
+	status=0; { set -e; mkdir -p build/logs; echo "::notice::stage make-build"; NSUnbufferedIO=YES make -B build 2>&1 | tee build/logs/build.log | xcbeautify --renderer github-actions; echo "::notice::stage fakesign"; make fakesign | tee -a build/logs/build.log; echo "::notice::stage ipa"; make ipa | tee -a build/logs/build.log; } > /tmp/sidestore-build.log 2>&1 || status=$$?; cp /tmp/sidestore-build.log /tmp/app_build.log; tail -120 /tmp/sidestore-build.log; echo "::notice::build-status $$status"; test $$status -eq 0 || python3 -c "import pathlib; lines=[]; [lines.extend(pathlib.Path(p).read_text(errors='ignore').splitlines()) for p in ['/tmp/sidestore-build.log','build/logs/build.log'] if pathlib.Path(p).exists()]; hits=[x for x in lines if any(k in x.lower() for k in [': error:','build failed','fatal error','command failed'])][:20] or lines[-20:]; [print('::error::'+x.replace('%','%25').replace(chr(13),'%0D')[:500]) for x in hits]"; test $$status -eq 0; \
+	echo "::notice::stage post-check"; ls -lh; ls -lh *.ipa 2>/dev/null || echo "::error::no ipa in upstream root"; \
+	test -f SideStore.ipa; \
+	cp SideStore.ipa ../APP.ipa; \
+	cd ..; \
+	unzip -l APP.ipa > /tmp/ipa-list.txt; grep -Fq 'Payload/SideStore.app/SideStore' /tmp/ipa-list.txt; echo "::notice::ipa-list-ok"; \
+	rm -rf /tmp/ipa-check; mkdir -p /tmp/ipa-check; \
+	unzip -q APP.ipa 'Payload/SideStore.app/Info.plist' -d /tmp/ipa-check; \
+	bundle_id="$$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /tmp/ipa-check/Payload/SideStore.app/Info.plist)"; \
+	echo "CFBundleIdentifier: $$bundle_id"; \
+	case "$$bundle_id" in com.SideStore.SideStore*) ;; *) echo "Unexpected bundle ID" >&2; exit 1;; esac; \
+	shasum -a 256 APP.ipa; ls -lh APP.ipa; \
 	git config user.name "github-actions"; git config user.email "actions@github.com"; \
-	git checkout -B storeios-files-ipa; git add -f APP.ipa; git add -f preview.png 2>/dev/null || true; \
-	git commit -m "StoreiOS Files 1.3 IPA"; git push -f origin storeios-files-ipa; \
-	echo "::notice::ipa-pushed-branch storeios-files-ipa"
+	git checkout -B sidestore-direct7-ipa; git add -f APP.ipa; git commit -m "SideStore vi4.7-direct7 test IPA"; git push -f origin sidestore-direct7-ipa; \
+	echo "::notice::ipa-pushed-branch sidestore-direct7-ipa"
