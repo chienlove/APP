@@ -1,0 +1,249 @@
+--- a/SideStore/Core/Pairing/PairingFileManager.swift
++++ b/SideStore/Core/Pairing/PairingFileManager.swift
+@@ -138,6 +138,47 @@
+         UserDefaults.standard.isPairingReset = false
+     }
+     
++    nonisolated func hasRecord(for mode: PairingProtocol) -> Bool {
++        for slot in [PairingProtocol.lockdown, .rppairing] {
++            if let content = fetchPairingFile(for: slot),
++               let parsed = try? parse(content: content, preferred: mode),
++               parsed.mode == mode {
++                return true
++            }
++        }
++        return false
++    }
++
++    @discardableResult
++    nonisolated func ensureLockdownRecordAvailable() -> Bool {
++        if hasPairingFile(for: .lockdown),
++           let content = fetchPairingFile(for: .lockdown),
++           let parsed = try? parse(content: content, preferred: .lockdown),
++           parsed.mode == .lockdown {
++            return true
++        }
++        guard let content = fetchPairingFile(for: .rppairing),
++              let parsed = try? parse(content: content, preferred: .lockdown),
++              parsed.mode == .lockdown else {
++            return false
++        }
++        do {
++            try content.write(to: pairingFileURL(for: .lockdown), atomically: true, encoding: .utf8)
++            debugLog("[Direct7] pairing=mixed lockdownRecord=extracted preferred=lockdown")
++            return true
++        } catch {
++            debugLog("[Direct7] pairing=mixed lockdownRecord=extractFailed")
++            return false
++        }
++    }
++
++    nonisolated var directDiagnosticSummary: String {
++        let lockdown = hasRecord(for: .lockdown)
++        let remote = hasRecord(for: .rppairing)
++        let kind = lockdown && remote ? "mixed" : (lockdown ? "lockdown" : (remote ? "remoteOnly" : "none"))
++        return "pairing=\(kind) preferred=\(preferredProtocol?.rawValue ?? "none") active=\(activeProtocol.rawValue)"
++    }
++
+     @discardableResult
+     nonisolated func parse(content: String, preferred: PairingProtocol? = nil) throws -> any PairingFile {
+         try PairingFileParser.parse(content: content, preferred: preferred)
+--- a/SideStore/Core/DeviceApi/MinimuxerWrapper.swift
++++ b/SideStore/Core/DeviceApi/MinimuxerWrapper.swift
+@@ -205,6 +205,25 @@
+ }
+ 
+ public func ensureMinimuxerReady() async throws {
++    if ConnectionConfig.shared.useDirectConnection {
++        let manager = PairingFileManager.shared
++        debugLog("[Direct7] \(manager.directDiagnosticSummary) direct=on")
++        guard manager.ensureLockdownRecordAvailable() else {
++            debugLog("[Direct7] \(manager.directDiagnosticSummary) direct=blocked")
++            if manager.hasRecord(for: .rppairing) {
++                throw OperationError.invalidPairingFile(reason: "Máy đang chỉ có file ghép nối từ xa (Remote Pairing) nên kết nối trực tiếp không VPN chưa dùng được. Hãy tắt Kết nối trực tiếp để dùng VPN vòng lặp như cũ, hoặc cắm máy tính một lần tạo file Lockdown/hỗn hợp bằng iloader hay idevice_pair rồi nhập lại. Tuyệt đối không gửi file ghép nối cho bất kỳ ai.")
++            }
++            throw OperationError.invalidPairingFile(reason: "Chưa có file ghép nối Lockdown hợp lệ nên kết nối trực tiếp không VPN chưa dùng được. Hãy nhập file Lockdown/hỗn hợp, hoặc cắm máy tính một lần tạo bằng iloader hay idevice_pair rồi nhập lại. Tuyệt đối không gửi file ghép nối cho bất kỳ ai.")
++        }
++        if manager.preferredProtocol != .lockdown {
++            manager.preferredProtocol = .lockdown
++            debugLog("[Direct7] preferred switched to lockdown")
++        }
++        if manager.activeProtocol != .lockdown {
++            try await minimuxerSwitchPairingProtocol(to: .lockdown)
++        }
++        debugLog("[Direct7] \(manager.directDiagnosticSummary) direct=readyCheck")
++    }
+     if CellularRefreshManager.shared.isEnabled && UserDefaults.standard.enableEMPforWireguard {
+         throw OperationError.invalidVPN(
+             reason: "VPN WireGuard không được hỗ trợ với Gia hạn bằng dữ liệu di động vì iOS tạm dừng đường hầm WireGuard khi tắt dữ liệu di động."
+@@ -279,8 +298,14 @@
+     debugLog("[SideStore] installProvisioningProfiles(profileData) is no-op on simulator")
+     #else
+     debugLog("[SideStore] installProvisioningProfiles(profileData) invoked")
+-    try await withRemotePairingRetry {
+-        try await minimuxer.core.installProvisioningProfile(profile: profileData)
++    do {
++        try await withRemotePairingRetry {
++            try await minimuxer.core.installProvisioningProfile(profile: profileData)
++        }
++        debugLog("[Direct7] profileInstall=success \(PairingFileManager.shared.directDiagnosticSummary)")
++    } catch {
++        debugLog("[Direct7] profileInstall=failed \(PairingFileManager.shared.directDiagnosticSummary)")
++        throw error
+     }
+     #endif
+ }
+--- a/SideStore/AppBootManager.swift
++++ b/SideStore/AppBootManager.swift
+@@ -132,7 +132,13 @@
+             
+             debugLog("[AppBootManager] Migrating pairing files if needed...")
+             PairingFileManager.shared.migratePairingFilesIfNeeded()
+-            
++            if UserDefaults.standard.useDirectConnection,
++               PairingFileManager.shared.ensureLockdownRecordAvailable() {
++                PairingFileManager.shared.preferredProtocol = .lockdown
++                PairingFileManager.shared.persistedActiveProtocol = .lockdown
++                debugLog("[Direct7] boot \(PairingFileManager.shared.directDiagnosticSummary)")
++            }
++
+             guard let pf = PairingFileManager.shared.fetchPairingFile() else {
+                 #if !targetEnvironment(simulator)
+                 self.needsPairingPrompt = true
+--- a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
++++ b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
+@@ -60,6 +60,7 @@
+     @State private var draftUseLocalVPN: Bool = ConnectionConfig.shared.useLocalVPN
+     @State private var draftUseDirectConnection: Bool = ConnectionConfig.shared.useDirectConnection
+     @State private var directStatusIp: String?
++    @State private var directStatusInterface: String?
+     @State private var directStatusReachable = false
+     @State private var directStatusChecked = false
+     @State private var directStatusGeneration = 0
+@@ -91,6 +92,9 @@
+ 
+                 if draftUseDirectConnection {
+                     Section {
++                        networkConfigRow(label: "File ghép nối", text: Binding<String?>(get: { Self.pairingKindText }, set: { _ in }), editable: false)
++                        networkConfigRow(label: "Ưu tiên", text: Binding<String?>(get: { PairingFileManager.shared.preferredProtocol?.rawValue ?? "Chưa chọn" }, set: { _ in }), editable: false)
++                        networkConfigRow(label: "Giao diện", text: Binding<String?>(get: { directStatusInterface }, set: { _ in }), editable: false)
+                         networkConfigRow(label: "IP trực tiếp", text: Binding<String?>(get: { directStatusIp }, set: { _ in }), editable: false)
+                         networkConfigRow(
+                             label: "Truy cập được",
+@@ -101,7 +105,7 @@
+                     } header: {
+                         Text("Kết nối trực tiếp")
+                     } footer: {
+-                        Text("Bật Điểm truy cập cá nhân (sim phải hỗ trợ) hoặc Wi-Fi, tắt LocalDevVPN, rồi bấm Xác nhận. Dữ liệu di động không bật điểm truy cập sẽ không kết nối được. Nếu hiện N/A hoặc Không, hãy tắt rồi bật lại Điểm truy cập cá nhân, vì nó tự ngắt khi không có thiết bị kết nối.")
++                        Text("Bật Điểm truy cập cá nhân (sim phải hỗ trợ) hoặc Wi-Fi, tắt LocalDevVPN, rồi bấm Xác nhận. Dữ liệu di động không bật điểm truy cập sẽ không kết nối được. Nếu hiện N/A hoặc Không, hãy tắt rồi bật lại Điểm truy cập cá nhân, vì nó tự ngắt khi không có thiết bị kết nối.\n\nPhím tắt tự động: Điểm truy cập cá nhân Bật → Gia hạn SideStore → Điểm truy cập cá nhân Tắt. Giữ công tắc Wi-Fi bật dù không nối Wi-Fi, kiểm tra APN Điểm truy cập nếu sim không bật được, và mở khóa máy khi Tự động hóa chạy. File chỉ có Remote Pairing vẫn cần VPN vòng lặp hoặc cắm máy tính một lần tạo file Lockdown/hỗn hợp bằng iloader hay idevice_pair. Không gửi file ghép nối cho bất kỳ ai.")
+                     }
+                 } else if draftUseLocalVPN {
+                     Section(header: Text("Tự động phát hiện từ mạng")) {
+@@ -360,7 +364,24 @@
+         return nil
+     }
+ 
++    private static var pairingKindText: String {
++        let manager = PairingFileManager.shared
++        let lockdown = manager.hasRecord(for: .lockdown)
++        let remote = manager.hasRecord(for: .rppairing)
++        if lockdown && remote { return "Hỗn hợp" }
++        if lockdown { return "Lockdown" }
++        if remote { return "Chỉ Remote Pairing" }
++        return "Chưa có"
++    }
++
+     private func commitChanges() async {
++        if draftUseDirectConnection && !PairingFileManager.shared.ensureLockdownRecordAvailable() {
++            self.validationError = PairingFileManager.shared.hasRecord(for: .rppairing)
++                ? "Máy đang chỉ có file ghép nối từ xa (Remote Pairing) nên kết nối trực tiếp không VPN chưa dùng được. Hãy tắt Kết nối trực tiếp để dùng VPN vòng lặp như cũ, hoặc cắm máy tính một lần tạo file Lockdown/hỗn hợp bằng iloader hay idevice_pair rồi nhập lại. Tuyệt đối không gửi file ghép nối cho bất kỳ ai."
++                : "Chưa có file ghép nối Lockdown hợp lệ nên kết nối trực tiếp không VPN chưa dùng được. Hãy nhập file Lockdown/hỗn hợp, hoặc cắm máy tính một lần tạo bằng iloader hay idevice_pair rồi nhập lại. Tuyệt đối không gửi file ghép nối cho bất kỳ ai."
++            self.showValidationErrorAlert = true
++            return
++        }
+         if let errorMsg = validateInputs() {
+             self.validationError = errorMsg
+             self.showValidationErrorAlert = true
+@@ -368,6 +389,19 @@
+         }
+         config.useLocalVPN = draftUseLocalVPN
+         config.useDirectConnection = draftUseDirectConnection
++        if draftUseDirectConnection {
++            PairingFileManager.shared.preferredProtocol = .lockdown
++            debugLog("[Direct7] commit \(PairingFileManager.shared.directDiagnosticSummary)")
++            if PairingFileManager.shared.activeProtocol != .lockdown {
++                do {
++                    try await minimuxerSwitchPairingProtocol(to: .lockdown)
++                } catch {
++                    self.validationError = "Đã lưu cài đặt nhưng chưa chuyển được sang file Lockdown: \(error.localizedDescription). Hãy thử lại hoặc tắt Kết nối trực tiếp để quay về VPN."
++                    self.showValidationErrorAlert = true
++                    return
++                }
++            }
++        }
+         config.overrideTunnelPeerIp = draftOverrideTunnelPeerIp
+         config.remoteServerIp = draftRemoteServerIp
+         config.wireguardServerHost = draftWireGuardServerHost.trimmingCharacters(in: .whitespaces)
+@@ -396,20 +430,24 @@
+         let generation = directStatusGeneration
+         DispatchQueue.global(qos: .userInitiated).async {
+             let candidates = Self.directCandidates()
+-            var foundIp: String?
++            var found: (String, String)?
+             var reachable = false
+-            for ip in candidates {
+-                if Self.probeDirect(ip: ip) {
+-                    foundIp = ip
++            for candidate in candidates {
++                if Self.probeDirect(ip: candidate.1) {
++                    found = candidate
+                     reachable = true
+                     break
+                 }
+             }
+-            if foundIp == nil {
+-                foundIp = candidates.first
++            if found == nil {
++                found = candidates.first
+             }
++            let foundInterface = found?.0
++            let foundIp = found?.1
++            debugLog("[Direct7] interface=\(foundInterface ?? "none") probe=\(reachable ? "success" : "failed") \(PairingFileManager.shared.directDiagnosticSummary)")
+             DispatchQueue.main.async {
+                 guard generation == directStatusGeneration else { return }
++                directStatusInterface = foundInterface
+                 directStatusIp = foundIp
+                 directStatusReachable = reachable
+                 directStatusChecked = true
+@@ -417,12 +455,12 @@
+         }
+     }
+ 
+-    private static func directCandidates() -> [String] {
++    private static func directCandidates() -> [(String, String)] {
+         var ifaddr: UnsafeMutablePointer<ifaddrs>?
+         guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return [] }
+         defer { freeifaddrs(ifaddr) }
+         var bridges: [(String, String)] = []
+-        var wifi: [String] = []
++        var wifi: [(String, String)] = []
+         var ptr: UnsafeMutablePointer<ifaddrs>? = first
+         while let cur = ptr {
+             defer { ptr = cur.pointee.ifa_next }
+@@ -437,14 +475,14 @@
+             if name.hasPrefix("bridge") {
+                 bridges.append((name, ip))
+             } else if name == "en0" {
+-                wifi.append(ip)
++                wifi.append((name, ip))
+             }
+         }
+         let sortedBridges = bridges.sorted {
+             let lhs = $0.0 == "bridge100" ? 0 : 1
+             let rhs = $1.0 == "bridge100" ? 0 : 1
+             return lhs != rhs ? lhs < rhs : $0.0 < $1.0
+-        }.map { $0.1 }
++        }
+         return sortedBridges + wifi
+     }
+ 
