@@ -1,0 +1,512 @@
+--- a/AltStore/Authentication/Authentication.storyboard
++++ b/AltStore/Authentication/Authentication.storyboard
+@@ -189,7 +189,7 @@
+                                                     </label>
+                                                     <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" verticalCompressionResistancePriority="249" textAlignment="natural" lineBreakMode="tailTruncation" numberOfLines="0" baselineAdjustment="alignBaselines" minimumScaleFactor="0.25" translatesAutoresizingMaskIntoConstraints="NO" id="on2-62-waY">
+                                                         <rect key="frame" x="0.0" y="24.5" width="343" height="72"/>
+-                                                        <string key="text">Your Apple ID is used to configure apps so they can be installed on this device. Your credentials will be stored securely in this device's Keychain and sent only to Apple for authentication.</string>
++                                                        <string key="text">Apple ID của bạn được dùng để cấu hình ứng dụng để cài đặt trên thiết bị này. Thông tin đăng nhập của bạn sẽ được lưu an toàn trong Keychain của thiết bị và chỉ gửi tới Apple để xác thực.</string>
+                                                         <fontDescription key="fontDescription" type="system" pointSize="15"/>
+                                                         <color key="textColor" white="1" alpha="0.75" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                                         <nil key="highlightedColor"/>
+--- a/AltStore/Authentication/SelectTeamViewController.swift
++++ b/AltStore/Authentication/SelectTeamViewController.swift
+@@ -52,7 +52,7 @@
+     }
+     
+     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+-        "Teams"
++        "Nhóm"
+     }
+     
+ }
+--- a/AltStore/Authentication/tvOS/Authentication.storyboard
++++ b/AltStore/Authentication/tvOS/Authentication.storyboard
+@@ -186,7 +186,7 @@
+                                                     </label>
+                                                     <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" verticalCompressionResistancePriority="249" textAlignment="natural" lineBreakMode="tailTruncation" numberOfLines="0" baselineAdjustment="alignBaselines" minimumScaleFactor="0.25" translatesAutoresizingMaskIntoConstraints="NO" id="on2-62-waY">
+                                                         <rect key="frame" x="0.0" y="24.5" width="343" height="72"/>
+-                                                        <string key="text">Your Apple ID is used to configure apps so they can be installed on this device. Your credentials will be stored securely in this device's Keychain and sent only to Apple for authentication.</string>
++                                                        <string key="text">Apple ID của bạn được dùng để cấu hình ứng dụng để cài đặt trên thiết bị này. Thông tin đăng nhập của bạn sẽ được lưu an toàn trong Keychain của thiết bị và chỉ gửi tới Apple để xác thực.</string>
+                                                         <fontDescription key="fontDescription" type="system" pointSize="15"/>
+                                                         <color key="textColor" white="1" alpha="0.75" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                                         <nil key="highlightedColor"/>
+--- "a/AltStore/My Apps/MyAppsViewController.swift"
++++ "b/AltStore/My Apps/MyAppsViewController.swift"
+@@ -2138,11 +2138,11 @@
+         
+         let importBackupMenu = UIMenu(title: NSLocalizedString("Nhập bản sao lưu", comment: ""), image: UIImage(systemName: "arrow.down.doc"), children: [importRawBackupAction, importZipBackupAction])
+         
+-        let restoreBackupAction = UIAction(title: NSLocalizedString("Khôi phục bản sao lưu", comment: "Restores the last or current backup of this app"), image: UIImage(systemName: "arrow.down.doc")) { (action) in
++        let restoreBackupAction = UIAction(title: NSLocalizedString("Khôi phục bản sao lưu", comment: "Khôi phục bản sao lưu gần nhất hoặc hiện tại của ứng dụng này"), image: UIImage(systemName: "arrow.down.doc")) { (action) in
+             self.restore(installedApp)
+         }
+ 
+-        let restorePreviousBackupAction = UIAction(title: NSLocalizedString("Khôi phục bản sao lưu trước", comment: "Restores the backup saved before the current backup was created."), image: UIImage(systemName: "arrow.down.doc")) { (action) in
++        let restorePreviousBackupAction = UIAction(title: NSLocalizedString("Khôi phục bản sao lưu trước", comment: "Khôi phục bản sao lưu được lưu trước khi bản sao lưu hiện tại được tạo."), image: UIImage(systemName: "arrow.down.doc")) { (action) in
+             self.restorePreviousBackup(for: installedApp)
+         }
+         
+--- a/AltStore/Settings/AboutPatreonHeaderView.xib
++++ b/AltStore/Settings/AboutPatreonHeaderView.xib
+@@ -60,11 +60,11 @@
+                                 <textView clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="scaleToFill" scrollEnabled="NO" editable="NO" textAlignment="natural" selectable="NO" translatesAutoresizingMaskIntoConstraints="NO" id="FeG-e5-LJl">
+                                     <rect key="frame" x="0.0" y="65" width="343" height="124"/>
+                                     <color key="backgroundColor" white="1" alpha="0.13" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+-                                    <string key="text">Thank you for using SideStore!
++                                    <string key="text">Cảm ơn bạn đã dùng SideStore!
+         
+-Subscribing to the patreon supports us and makes sure we can continue developing SideStore for you.
++Đăng ký Patreon giúp ủng hộ chúng tôi và bảo đảm chúng tôi có thể tiếp tục phát triển SideStore cho bạn.
+     
+-Following us on social media allows us to give quick updates and spread the word about sideloading!
++Theo dõi chúng tôi trên mạng xã hội để nhận cập nhật nhanh và lan tỏa thông tin về cài đặt ứng dụng ngoài App Store!
+         
+ -SideTeam</string>
+                                     <color key="textColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+--- a/AltStore/Settings/AnisetteServerList.swift
++++ b/AltStore/Settings/AnisetteServerList.swift
+@@ -377,7 +377,7 @@
+                             SwiftUI.Button {
+                                 viewModel.toggleHide(item: item)
+                             } label: {
+-                                Label(item.isHidden ? "Unhide" : "Hide", systemImage: item.isHidden ? "eye" : "eye.slash")
++                                Label(item.isHidden ? "Hiện" : "Ẩn", systemImage: item.isHidden ? "eye" : "eye.slash")
+                             }
+                             .tint(item.isHidden ? .blue : .orange)
+                         }
+@@ -736,7 +736,7 @@
+             }
+             SwiftUI.Button("Hủy", role: .cancel) {}
+         } message: {
+-            Text("Thao tác này sẽ thay thế danh mục máy chủ hiện tại của bạn bằng các máy chủ từ '\(pendingImportName ?? "selected file")'. Do you want to proceed?")
++            Text("Thao tác này sẽ thay thế danh mục máy chủ hiện tại của bạn bằng các máy chủ từ '\(pendingImportName ?? "tệp đã chọn")'. Bạn có muốn tiếp tục không?")
+         }
+         .sheet(isPresented: $showingShareSheet) {
+             if let fileURL = exportFileURL {
+--- a/AltStore/Settings/SettingsViewController.swift
++++ b/AltStore/Settings/SettingsViewController.swift
+@@ -391,7 +391,7 @@
+         let paragraphStyle = NSMutableParagraphStyle()
+         paragraphStyle.alignment = .center
+         let attributed = NSMutableAttributedString(
+-            string: "Copied! ",
++            string: "Đã sao chép! ",
+             attributes: [
+                 .font: UIFont.systemFont(ofSize: 14),
+                 .foregroundColor: UIColor.white.withAlphaComponent(0.7),
+@@ -1252,7 +1252,7 @@
+ 
+                         // TODO: MARKETING_VERSION is going to be set anyways so this needs to be fixed for beta
+                         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+-                            mailViewController.setSubject("SideStore Beta \(version) Feedback")
++                            mailViewController.setSubject("Phản hồi SideStore Beta \(version)")
+                         } else {
+                             mailViewController.setSubject("SideStore Beta Feedback")
+                         }
+--- a/Shared/AppLanguage.swift
++++ b/Shared/AppLanguage.swift
+@@ -885,6 +885,8 @@
+         "PHẦN XỬ LÝ MINIMUXER": "MINIMUXER BACKEND",
+         "Phiên bản": "Version",
+         "Phiên bản %@": "Version %@",
++        "Phiên bản %@%@": "Version %@%@",
++        "Thông tin tài khoản của bạn đã nhập không đúng.": "Your account information was entered incorrectly.",
+         "Phiên bản %@ đã tải xuống không khớp với phiên bản do nguồn chỉ định.\\nPhiên bản mong đợi: %@\\nPhiên bản tìm thấy: %@": "The downloaded version of %@ does not match the version specified by the source.\\nExpected version: %@\\nFound version: %@",
+         "Phiên bản %@ đã tải xuống không khớp với số bản dựng do nguồn chỉ định.\\nPhiên bản kỳ vọng: %@\\nPhiên bản tìm thấy: %@": "The downloaded version of %@ does not match the build number specified by the source.\\nExpected version: %@\\nFound version: %@",
+         "Phiên bản Xcode": "Xcode Version",
+--- a/SideStore/Core/Operations/PipelineOperations/InstallAppOperation.swift
++++ b/SideStore/Core/Operations/PipelineOperations/InstallAppOperation.swift
+@@ -425,7 +425,7 @@
+             //
+             //         let content = UNMutableNotificationContent()
+             //         content.title = "Đang gia hạn..."
+-            //         content.body = "SideStore will automatically move to the homescreen to finish refreshing!"
++            //         content.body = "SideStore sẽ tự chuyển về màn hình chính để hoàn tất gia hạn!"
+             //         let notification = UNNotificationRequest(identifier: Bundle.Info.appbundleIdentifier + ".FinishRefreshNotification", content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 2, repeats: false))
+             //         try? await UNUserNotificationCenter.current().add(notification)
+             //         
+--- a/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swift
++++ b/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swift
+@@ -144,24 +144,43 @@
+     
+     private func signIn(appleID: String, password: String) async throws -> (ALTAccount, ALTAppleAPISession) {
+         self.appleIDEmailAddress = appleID
+-        
+-        let anisetteData = try await self.getAnisetteData()
+         let handler = self.signInHandler
+-        
+         let xcodeVersion = await AnisetteConfigManager.shared.resolvedXcodeVersion()
+ 
+-        let (account, session) = try await AuthManager.shared.signIn(
+-            appleID: appleID,
+-            password: password,
+-            anisetteData: anisetteData,
+-            xcodeVersion: xcodeVersion,
+-            accountRepairHandler: { url, message in
+-                await handler.accountRepair(url: url, message: message)
+-            },
+-            verificationHandler: { request in
+-                try await handler.verificationCode(for: request)
++        // Apple từ chối phần lớn danh tính anisette mới bằng -29004 trước khi
++        // kiểm mật khẩu; thử danh tính mới có giới hạn, giữ danh tính được nhận.
++        var attempt = 0
++        var account: ALTAccount!
++        var session: ALTAppleAPISession!
++        while true {
++            attempt += 1
++            do {
++                let anisetteData = try await self.getAnisetteData()
++                (account, session) = try await AuthManager.shared.signIn(
++                    appleID: appleID,
++                    password: password,
++                    anisetteData: anisetteData,
++                    xcodeVersion: xcodeVersion,
++                    accountRepairHandler: { url, message in
++                        await handler.accountRepair(url: url, message: message)
++                    },
++                    verificationHandler: { request in
++                        try await handler.verificationCode(for: request)
++                    }
++                )
++                break
++            } catch {
++                let description = "\(error) \(error.localizedDescription)"
++                let isEnvironmentMismatch = description.contains("-29004")
++                    || description.localizedCaseInsensitiveContains("environment mismatch")
++                guard isEnvironmentMismatch, attempt < 20, !self.isCancelled else {
++                    throw error
++                }
++                debugLog("[SignInOperation] Anisette identity refused (-29004), attempt \(attempt)/20, rotating identity")
++                AnisetteConfigManager.shared.anisetteAdiBlob = nil
++                AnisetteConfigManager.shared.anisetteIdentifier = UUID().uuidString
+             }
+-        )
++        }
+         
+         AuthManager.shared.adsid = session.dsid
+         AuthManager.shared.xcodeToken = session.authToken
+--- a/SideStore/Views/Components/CodeResourcesViewer.swift
++++ b/SideStore/Views/Components/CodeResourcesViewer.swift
+@@ -336,7 +336,7 @@
+         #if !os(tvOS)
+         UIPasteboard.general.string = textToCopy
+         #endif
+-        self.toastMessage = "Copied \(entry.path.components(separatedBy: "/").last ?? entry.path) to clipboard"
++        self.toastMessage = "Đã sao chép \(entry.path.components(separatedBy: "/").last ?? entry.path) vào bộ nhớ tạm"
+         withAnimation {
+             self.isShowingToast = true
+         }
+--- a/SideStore/Views/Components/InfoPlistContainerView.swift
++++ b/SideStore/Views/Components/InfoPlistContainerView.swift
+@@ -41,7 +41,7 @@
+             if value is Bool {
+                 typeStr = "Boolean"
+             } else if value is NSNumber {
+-                typeStr = "Number"
++                typeStr = "Số"
+             } else {
+                 typeStr = "String"
+             }
+@@ -326,7 +326,7 @@
+                             isWrapped.toggle()
+                         }
+                     } label: {
+-                        Label(isWrapped ? "Wrap: On" : "Wrap: Off", systemImage: isWrapped ? "text.alignleft" : "text.chevron.right")
++                        Label(isWrapped ? "Xuống dòng: Bật" : "Xuống dòng: Tắt", systemImage: isWrapped ? "text.alignleft" : "text.chevron.right")
+                             .font(.footnote)
+                     }
+                     .buttonStyle(.bordered)
+@@ -343,7 +343,7 @@
+                             }
+                         }
+                     } label: {
+-                        Label(isCopied ? "Copied!" : "Sao chép XML", systemImage: isCopied ? "checkmark" : "doc.on.doc")
++                        Label(isCopied ? "Đã sao chép!" : "Sao chép XML", systemImage: isCopied ? "checkmark" : "doc.on.doc")
+                             .font(.footnote)
+                     }
+                     .buttonStyle(.borderedProminent)
+@@ -417,7 +417,7 @@
+                             isWrapped.toggle()
+                         }
+                     } label: {
+-                        Label(isWrapped ? "Wrap: On" : "Wrap: Off", systemImage: isWrapped ? "text.alignleft" : "text.chevron.right")
++                        Label(isWrapped ? "Xuống dòng: Bật" : "Xuống dòng: Tắt", systemImage: isWrapped ? "text.alignleft" : "text.chevron.right")
+                             .font(.footnote)
+                     }
+                     .buttonStyle(.bordered)
+@@ -434,7 +434,7 @@
+                             }
+                         }
+                     } label: {
+-                        Label(isCopied ? "Copied!" : "Copy JSON", systemImage: isCopied ? "checkmark" : "doc.on.doc")
++                        Label(isCopied ? "Đã sao chép!" : "Sao chép JSON", systemImage: isCopied ? "checkmark" : "doc.on.doc")
+                             .font(.footnote)
+                     }
+                     .buttonStyle(.borderedProminent)
+--- a/SideStore/Views/Components/MachOResourceViewer.swift
++++ b/SideStore/Views/Components/MachOResourceViewer.swift
+@@ -207,7 +207,7 @@
+             info += "Platform: \(platform)\n"
+         }
+         if let minOS = p.minimumOSVersion() {
+-            info += "Min OS Version: \(minOS)\n"
++            info += "Phiên bản hệ điều hành tối thiểu: \(minOS)\n"
+         }
+         info += "Encrypted (DRM): \(p.isEncrypted() ? "Có" : "Không")\n"
+         if let bundleID = p.bundleIdentifier() {
+@@ -231,7 +231,7 @@
+         if !certs.isEmpty {
+             info += "Certificates (\(certs.count)):\n"
+             for (index, cert) in certs.enumerated() {
+-                let subject = X509Certificate(der: cert)?.name ?? "Certificate \(index + 1) (\(cert.count) bytes)"
++                let subject = X509Certificate(der: cert)?.name ?? "Chứng chỉ \(index + 1) (\(cert.count) byte)"
+                 info += "  [\(index)] \(subject)\n"
+             }
+         }
+--- a/SideStore/Views/Settings/Advanced/Anisette/AnisetteDataView.swift
++++ b/SideStore/Views/Settings/Advanced/Anisette/AnisetteDataView.swift
+@@ -326,7 +326,7 @@
+                     
+                     // SECTION 2: DEVICE & IDENTITY
+                     VStack(alignment: .leading, spacing: 8) {
+-                        sectionHeader("DEVICE & IDENTITY")
++                        sectionHeader("THIẾT BỊ & DANH TÍNH")
+                         
+                         VStack(spacing: 0) {
+                             headerFieldRow(
+--- a/SideStore/Views/Settings/Advanced/Certificates/CertificateRowView.swift
++++ b/SideStore/Views/Settings/Advanced/Certificates/CertificateRowView.swift
+@@ -69,7 +69,7 @@
+                 
+                 (
+                     Text("Khóa: ").font(.system(size: 10))
+-                    + Text(hasPrivateKey ? "công khai + riêng tư" : "public").font(.system(size: 10))
++                    + Text(hasPrivateKey ? "công khai + riêng tư" : "công khai").font(.system(size: 10))
+                 )
+                 .foregroundColor(.secondary)
+             }
+--- a/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
++++ b/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift
+@@ -111,7 +111,7 @@
+                     Section(header: Text("Tự động phát hiện từ mạng")) {
+                         Group {
+                             networkConfigRow(label: "Tunnel IP", text: Binding<String?>(get: { config.formattedTunnelIface }, set: { _ in }), editable: false)
+-                            networkConfigRow(label: "Device IP", text: Binding<String?>(get: { config.formattedTunnelPeer }, set: { _ in }), editable: false)
++                            networkConfigRow(label: "IP thiết bị", text: Binding<String?>(get: { config.formattedTunnelPeer }, set: { _ in }), editable: false)
+                             if minimuxer.gateway.pairingFileType == .rppairing {
+                                 networkConfigRow(label: "RemotePair Port", text: Binding<String?>(get: { String(remotePairingPortCache) }, set: { _ in }), editable: false)
+                             }
+@@ -129,7 +129,7 @@
+                     
+                     Section {
+                         networkConfigRow(
+-                            label: "Device IP",
++                            label: "IP thiết bị",
+                             text: Binding<String?>(get: { draftOverrideTunnelPeerIp }, set: { draftOverrideTunnelPeerIp = $0 ?? "" }),
+                             editable: true
+                         )
+@@ -160,7 +160,7 @@
+                 } else {
+                     Section {
+                         networkConfigRow(
+-                            label: "Device IP",
++                            label: "IP thiết bị",
+                             text: Binding<String?>(get: { draftRemoteServerIp }, set: { draftRemoteServerIp = $0 ?? "" }),
+                             editable: true
+                         )
+--- a/SideStore/Views/Settings/Advanced/DeveloperServices/AppGroups/AppGroupsListView.swift
++++ b/SideStore/Views/Settings/Advanced/DeveloperServices/AppGroups/AppGroupsListView.swift
+@@ -38,7 +38,7 @@
+ 
+     var body: some View {
+         List {
+-            Section(header: Text("App Groups (\(viewModel.appGroups.count))"), footer: Text("App Group cho phép chia sẻ dữ liệu giữa nhiều ứng dụng và tiện ích mở rộng trong cùng một đội phát triển. Chạm vào một nhóm để sửa tên hoặc xóa.")) {
++            Section(header: Text("Nhóm ứng dụng (\(viewModel.appGroups.count))"), footer: Text("App Group cho phép chia sẻ dữ liệu giữa nhiều ứng dụng và tiện ích mở rộng trong cùng một đội phát triển. Chạm vào một nhóm để sửa tên hoặc xóa.")) {
+                 if filteredGroups.isEmpty {
+                     if viewModel.isLoading {
+                         HStack {
+@@ -60,7 +60,7 @@
+                         } label: {
+                             VStack(alignment: .leading, spacing: 4) {
+                                 HStack {
+-                                    Text(group.name.isEmpty ? "App Group" : group.name)
++                                    Text(group.name.isEmpty ? "Nhóm ứng dụng" : group.name)
+                                         .font(.headline)
+                                         .foregroundColor(.primary)
+                                     Spacer()
+--- a/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesViewModel.swift
++++ b/SideStore/Views/Settings/Advanced/DeveloperServices/DeveloperServicesViewModel.swift
+@@ -228,7 +228,7 @@
+                 )
+             }
+             await self.fetchProfiles(presentingViewController: presentingViewController)
+-            self.showToastMessage("Updated profile '\(name)'")
++            self.showToastMessage("Đã cập nhật hồ sơ '\(name)'")
+             return true
+         } catch {
+             debugLog("[DeveloperServices] updateProfile failed: \(error)")
+@@ -293,7 +293,7 @@
+                 }
+             }
+             await self.fetchProfiles(presentingViewController: presentingViewController)
+-            self.showToastMessage("Purged \(deleted) profile(s)\(failed > 0 ? " (\(failed) failed)" : "")")
++            self.showToastMessage("Đã xóa \(deleted) hồ sơ\(failed > 0 ? " (\(failed) thất bại)" : "")")
+             return (deleted, failed)
+         } catch {
+             debugLog("[DeveloperServices] deleteAllProfiles failed: \(error)")
+@@ -383,7 +383,7 @@
+             let newDev = try await DeveloperPortalProxy.shared.registerDevice(name: name, identifier: identifier, type: type)
+             self.devices.append(newDev)
+             self.devices.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+-            self.showToastMessage("Registered Device '\(newDev.name)'")
++            self.showToastMessage("Đã đăng ký thiết bị '\(newDev.name)'")
+             return true
+         } catch {
+             self.errorMessage = error.localizedDescription
+--- a/SideStore/Views/Settings/Advanced/DeveloperServices/Devices/DevicesListView.swift
++++ b/SideStore/Views/Settings/Advanced/DeveloperServices/Devices/DevicesListView.swift
+@@ -242,7 +242,7 @@
+                                         selectedDeviceType = .iphone
+                                     }
+                                     #endif
+-                                    viewModel.showToastMessage("Fetched Device UDID: \(foundUDID.prefix(8))...")
++                                    viewModel.showToastMessage("Đã lấy UDID thiết bị: \(foundUDID.prefix(8))...")
+                                 } else {
+                                     viewModel.showToastMessage("UDID thiết bị hiện tại không khả dụng")
+                                 }
+--- a/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/CreateManualProfileView.swift
++++ b/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/CreateManualProfileView.swift
+@@ -152,7 +152,7 @@
+                                                 .foregroundColor(.secondary)
+                                             let hasKey = ProfileManager.shared.hasPrivateKey(for: cert)
+                                             HStack(spacing: 4) {
+-                                                Text("Loại: \(hasKey ? "công khai + riêng tư" : "public only")")
++                                                Text("Loại: \(hasKey ? "công khai + riêng tư" : "chỉ công khai")")
+                                                     .font(.caption2)
+                                                     .foregroundColor(hasKey ? .green : .secondary)
+                                                 if hasKey {
+--- a/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/ProfilePortalDetailView.swift
++++ b/SideStore/Views/Settings/Advanced/DeveloperServices/Profiles/ProfilePortalDetailView.swift
+@@ -117,7 +117,7 @@
+                                         .foregroundColor(.secondary)
+                                     let hasKey = ProfileManager.shared.hasPrivateKey(for: cert)
+                                     HStack(spacing: 4) {
+-                                        Text("Loại: \(hasKey ? "công khai + riêng tư" : "public only")")
++                                        Text("Loại: \(hasKey ? "công khai + riêng tư" : "chỉ công khai")")
+                                             .font(.caption2)
+                                             .foregroundColor(hasKey ? .green : .secondary)
+                                         if hasKey {
+--- a/SideStore/Views/Settings/Advanced/JIT/SideJITServerConfigView.swift
++++ b/SideStore/Views/Settings/Advanced/JIT/SideJITServerConfigView.swift
+@@ -446,7 +446,7 @@
+                     httpMethod: "GET",
+                     statusCode: 0,
+                     latencyMs: latency,
+-                    rawPayload: "Error: \(error.localizedDescription)"
++                    rawPayload: "Lỗi: \(error.localizedDescription)"
+                 )
+             }
+         }
+@@ -511,7 +511,7 @@
+                         httpMethod: "GET",
+                         statusCode: 0,
+                         latencyMs: latency,
+-                        rawPayload: "Error: \(error.localizedDescription)"
++                        rawPayload: "Lỗi: \(error.localizedDescription)"
+                     )
+                     self.activeAction = nil
+                 }
+@@ -563,7 +563,7 @@
+                         httpMethod: "GET",
+                         statusCode: 0,
+                         latencyMs: latency,
+-                        rawPayload: "Error: \(error.localizedDescription)"
++                        rawPayload: "Lỗi: \(error.localizedDescription)"
+                     )
+                     self.activeAction = nil
+                 }
+--- a/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryViewModel.swift
++++ b/SideStore/Views/Settings/Advanced/NetworkDiscovery/BonjourDiscoveryViewModel.swift
+@@ -636,8 +636,8 @@
+     func logDetails(for service: DiscoveredService, trigger: String, resolved: ResolvedServiceInfo? = nil) {
+         let activeResolved = resolved ?? self.resolvedService
+         let isLocal = service.interfaces.contains { $0.type == .loopback }
+-        let localityStr = isLocal ? "LOCAL DEVICE (This iPhone / iPad — lo0 loopback present)" : "REMOTE DEVICE (Network peer — external only)"
+-        let friendlyType = BonjourDiscoveryManager.friendlyName(for: service.type) ?? "Unknown Type"
++        let localityStr = isLocal ? "THIẾT BỊ CỤC BỘ (iPhone / iPad này — có vòng lặp lo0)" : "THIẾT BỊ TỪ XA (máy ngang hàng trên mạng — chỉ bên ngoài)"
++        let friendlyType = BonjourDiscoveryManager.friendlyName(for: service.type) ?? "Loại không rõ"
+         
+         var lines: [String] = []
+         lines.append("===================================================")
+--- a/SideStore/Views/Settings/Advanced/UserCustomizations/SideSign/SideSignConfigurationView.swift
++++ b/SideStore/Views/Settings/Advanced/UserCustomizations/SideSign/SideSignConfigurationView.swift
+@@ -205,7 +205,7 @@
+ 
+                             headerFieldRow(
+                                 title: "Phiên bản tiêu đề",
+-                                headerKey: "Header: Version",
++                                headerKey: "Tiêu đề: Phiên bản",
+                                 text: $viewModel.grandSlamHeaderVersion,
+                                 placeholder: Constants.GrandSlam.headerVersion
+                             )
+@@ -266,7 +266,7 @@
+ 
+                         VStack(spacing: 0) {
+                             headerFieldRow(
+-                                title: "Client ID",
++                                title: "ID ứng dụng khách",
+                                 headerKey: "clientId",
+                                 text: $viewModel.developerServicesClientID,
+                                 placeholder: Constants.DeveloperServices.clientID
+--- a/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift
++++ b/SideStore/Views/Settings/Diagnostics/DeveloperOptionsView.swift
+@@ -695,7 +695,7 @@
+         do {
+             let zipPath = try await safeDumpProfiles(docsURL.path)
+             let fileName = URL(fileURLWithPath: zipPath).lastPathComponent
+-            dumpProfilesAlertMessage = "Profiles saved to:\n\(fileName)"
++            dumpProfilesAlertMessage = "Đã lưu hồ sơ vào:\n\(fileName)"
+             showDumpProfilesAlert = true
+         } catch {
+             dumpProfilesAlertMessage = "Không xuất được hồ sơ:\n\(error.localizedDescription)"
+@@ -894,7 +894,7 @@
+         #else
+         NotificationCenter.default.post(name: .TVTopShelfItemsDidChange, object: nil)
+         let title = NSLocalizedString("Đã tải lại Top Shelf", comment: "")
+-        let detail = "Triggered Top Shelf refresh."
++        let detail = "Đã kích hoạt làm mới Top Shelf."
+         #endif
+         if let top = UIApplication.shared.topViewController() {
+             let toastView = ToastView(text: title, detailText: detail)
+--- a/SideStore/Views/Settings/TechyThings/StorageExplorer/DirectoryExplorerView.swift
++++ b/SideStore/Views/Settings/TechyThings/StorageExplorer/DirectoryExplorerView.swift
+@@ -419,7 +419,7 @@
+     @State private var freeDiskSpaceString: String = ""
+     @State private var isSelectionMode: Bool = false
+     @State private var hasCopiedItems: Bool = false
+-    @State private var pasteLabelText: String = "Paste"
++    @State private var pasteLabelText: String = "Dán"
+     
+     var body: some View {
+         HStack {
+@@ -619,7 +619,7 @@
+     let clipboard: StorageExplorerClipboard
+     
+     @State private var hasCopiedItems: Bool = false
+-    @State private var pasteLabelText: String = "Paste"
++    @State private var pasteLabelText: String = "Dán"
+     
+     var body: some View {
+         if hasCopiedItems {
+--- a/SideStore/Views/Settings/TechyThings/StorageExplorer/StorageExplorerView.swift
++++ b/SideStore/Views/Settings/TechyThings/StorageExplorer/StorageExplorerView.swift
+@@ -88,7 +88,7 @@
+             // 1. Private Documents
+             if let docsURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first {
+                 locs.append(StorageLocation(
+-                    name: "Private Documents",
++                    name: "Tài liệu riêng",
+                     subtitle: docsURL.path,
+                     iconName: "folder.badge.gearshape",
+                     url: docsURL
