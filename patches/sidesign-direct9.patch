@@ -1,0 +1,35 @@
+diff --git a/Sources/DeveloperPortal/Authentication.swift b/Sources/DeveloperPortal/Authentication.swift
+index 0b8e0f2..d875c7e 100644
+--- a/Sources/DeveloperPortal/Authentication.swift
++++ b/Sources/DeveloperPortal/Authentication.swift
+@@ -33,6 +33,7 @@ public extension DeveloperPortal {
+             "pbe": false,
+             "prkgen": true,
+             "svct": customHeaders.grandSlam.service,
++            "capp": "Xcode",
+             "loc": anisetteData.locale,
+             "X-Apple-Locale": anisetteData.locale,
+             "X-Apple-I-MD": anisetteData.oneTimePassword,
+@@ -317,13 +318,21 @@ public extension DeveloperPortal {
+         request.httpMethod = "POST"
+         request.httpBody = plistData
+ 
+-        let headers: [String: String] = [
++        var headers: [String: String] = [
+             "Content-Type": "text/x-xml-plist",
+             "X-MMe-Client-Info": anisetteData.clientInfo,
+             "Accept": "*/*",
+             "User-Agent": h.grandSlam.userAgent,
+             "Connection": "close"
+         ]
++        // Từ 25/12/2026 Apple trả -20970 cho init không khai ứng dụng khách,
++        // trước khi kiểm tài khoản. Chỉ khai ở init/complete, không ở apptokens.
++        if let operation = requestParameters["o"] as? String,
++           operation == "init" || operation == "complete" {
++            headers["X-Apple-I-Client-Bundle-Id"] = "com.apple.dt.Xcode"
++            headers["X-Apple-Client-App-Name"] = "Xcode"
++            headers["X-Apple-I-SRL-NO"] = "C02000000000"
++        }
+         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+ 
+         if let allHeaders = request.allHTTPHeaderFields {
