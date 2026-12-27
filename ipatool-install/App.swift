@@ -62,38 +62,46 @@ struct IPAItem: Identifiable, Codable {
 struct ZipEntry { var name: String; var method: UInt16; var compSize: Int; var size: Int; var offset: Int }
 
 func zipEntries(_ data: Data) -> [ZipEntry] {
-    let b = [UInt8](data)
-    func u16(_ i: Int) -> Int { i + 1 < b.count ? Int(b[i]) | Int(b[i+1]) << 8 : 0 }
-    func u32(_ i: Int) -> Int { i + 3 < b.count ? Int(b[i]) | Int(b[i+1]) << 8 | Int(b[i+2]) << 16 | Int(b[i+3]) << 24 : 0 }
-    var eocd = -1
-    if b.count >= 22 {
-        for i in stride(from: b.count - 22, through: max(0, b.count - 22 - 65536), by: -1) {
-            if u32(i) == 0x06054b50 { eocd = i; break }
+    // Đọc trực tiếp trên bộ đệm đã ánh xạ, không sao chép toàn bộ IPA vào mảng byte
+    // (file lớn vài trăm MB sao chép kiểu cũ gây đứng hình/thiếu bộ nhớ trên máy yếu).
+    return data.withUnsafeBytes { raw -> [ZipEntry] in
+        let b = raw.bindMemory(to: UInt8.self)
+        func u16(_ i: Int) -> Int { i + 1 < b.count ? Int(b[i]) | Int(b[i+1]) << 8 : 0 }
+        func u32(_ i: Int) -> Int { i + 3 < b.count ? Int(b[i]) | Int(b[i+1]) << 8 | Int(b[i+2]) << 16 | Int(b[i+3]) << 24 : 0 }
+        var eocd = -1
+        if b.count >= 22 {
+            for i in stride(from: b.count - 22, through: max(0, b.count - 22 - 65536), by: -1) {
+                if u32(i) == 0x06054b50 { eocd = i; break }
+            }
         }
+        guard eocd >= 0 else { return [] }
+        var pos = u32(eocd + 16)
+        var out: [ZipEntry] = []
+        while pos + 46 <= b.count, u32(pos) == 0x02014b50 {
+            let method = UInt16(u16(pos + 10))
+            let comp = u32(pos + 20), size = u32(pos + 24)
+            let nameLen = u16(pos + 28), extraLen = u16(pos + 30), commentLen = u16(pos + 32)
+            let local = u32(pos + 42)
+            let nameEnd = min(b.count, pos + 46 + nameLen)
+            let name = String(bytes: Array(b[(pos+46)..<nameEnd]), encoding: .utf8) ?? ""
+            out.append(ZipEntry(name: name, method: method, compSize: comp, size: size, offset: local))
+            pos += 46 + nameLen + extraLen + commentLen
+        }
+        return out
     }
-    guard eocd >= 0 else { return [] }
-    var pos = u32(eocd + 16)
-    var out: [ZipEntry] = []
-    while pos + 46 <= b.count, u32(pos) == 0x02014b50 {
-        let method = UInt16(u16(pos + 10))
-        let comp = u32(pos + 20), size = u32(pos + 24)
-        let nameLen = u16(pos + 28), extraLen = u16(pos + 30), commentLen = u16(pos + 32)
-        let local = u32(pos + 42)
-        let name = String(bytes: b[(pos+46)..<min(b.count, pos+46+nameLen)], encoding: .utf8) ?? ""
-        out.append(ZipEntry(name: name, method: method, compSize: comp, size: size, offset: local))
-        pos += 46 + nameLen + extraLen + commentLen
-    }
-    return out
 }
 
 func zipData(_ data: Data, _ e: ZipEntry) -> Data? {
-    let b = [UInt8](data)
-    func u16(_ i: Int) -> Int { i + 1 < b.count ? Int(b[i]) | Int(b[i+1]) << 8 : 0 }
-    func u32(_ i: Int) -> Int { i + 3 < b.count ? Int(b[i]) | Int(b[i+1]) << 8 | Int(b[i+2]) << 16 | Int(b[i+3]) << 24 : 0 }
-    guard e.offset + 30 <= b.count, u32(e.offset) == 0x04034b50 else { return nil }
+    func u16(_ i: Int) -> Int {
+        i + 1 < data.count ? Int(data[i]) | Int(data[i+1]) << 8 : 0
+    }
+    func u32(_ i: Int) -> Int {
+        i + 3 < data.count ? Int(data[i]) | Int(data[i+1]) << 8 | Int(data[i+2]) << 16 | Int(data[i+3]) << 24 : 0
+    }
+    guard e.offset + 30 <= data.count, u32(e.offset) == 0x04034b50 else { return nil }
     let start = e.offset + 30 + u16(e.offset + 26) + u16(e.offset + 28)
-    guard start + e.compSize <= b.count else { return nil }
-    let comp = Data(b[start..<(start + e.compSize)])
+    guard start + e.compSize <= data.count else { return nil }
+    let comp = data.subdata(in: start..<(start + e.compSize))
     if e.method == 0 { return comp }
     guard e.method == 8, e.size > 0 else { return nil }
     var dst = Data(count: e.size)
@@ -157,15 +165,28 @@ struct IPAInfo {
     var kind: IPAKind; var icon: Data?
 }
 
-func inspectIPA(_ url: URL) -> IPAInfo? {
-    guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+func inspectIPA(_ url: URL) -> (info: IPAInfo?, error: String?) {
+    let data: Data
+    do {
+        data = try Data(contentsOf: url, options: .mappedIfSafe)
+    } catch {
+        return (nil, "không mở được file (\(error.localizedDescription))")
+    }
     let entries = zipEntries(data)
+    if entries.isEmpty {
+        return (nil, "file không phải gói IPA/ZIP hợp lệ")
+    }
     guard let infoEntry = entries.first(where: {
         let p = $0.name.split(separator: "/")
         return p.count == 3 && p[0] == "Payload" && p[1].hasSuffix(".app") && p[2] == "Info.plist"
-    }), let infoData = zipData(data, infoEntry),
-    let plist = (try? PropertyListSerialization.propertyList(from: infoData, format: nil)) as? [String: Any]
-    else { return nil }
+    }) else {
+        return (nil, "không thấy Payload/*.app/Info.plist, file không phải IPA ứng dụng")
+    }
+    guard let infoData = zipData(data, infoEntry),
+          let plist = (try? PropertyListSerialization.propertyList(from: infoData, format: nil)) as? [String: Any]
+    else {
+        return (nil, "không đọc được Info.plist trong IPA")
+    }
     let appDir = infoEntry.name.split(separator: "/")[1]
     let base = "Payload/\(appDir)/"
     var targets: [String] = []
@@ -196,12 +217,12 @@ func inspectIPA(_ url: URL) -> IPAInfo? {
     let iconNames = entries.filter { $0.name.hasPrefix(base) && $0.name.lowercased().contains("appicon") && $0.name.hasSuffix(".png") }
         .sorted { $0.size > $1.size }
     if let first = iconNames.first { icon = zipData(data, first) }
-    return IPAInfo(
+    return (IPAInfo(
         name: (plist["CFBundleDisplayName"] as? String) ?? (plist["CFBundleName"] as? String) ?? String(appDir.dropLast(4)),
         version: (plist["CFBundleShortVersionString"] as? String) ?? "?",
         bundleID: (plist["CFBundleIdentifier"] as? String) ?? "?",
         minOS: (plist["MinimumOSVersion"] as? String) ?? "?",
-        kind: kind, icon: icon)
+        kind: kind, icon: icon), nil)
 }
 
 // MARK: - Máy chủ cục bộ + tệp kê khai
@@ -356,6 +377,7 @@ final class Library: ObservableObject {
     @Published var items: [IPAItem] = []
     @Published var busy = ""
     @Published var message: String?
+    @Published var tab = 0
     let dir: URL
     init() {
         dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("IPAs")
@@ -377,39 +399,48 @@ final class Library: ObservableObject {
     }
     func add(from src: URL) { add(fromMany: [src]) }
     func add(fromMany sources: [URL]) {
-        guard !sources.isEmpty else { return }
-        busy = "Đang đọc và phân loại IPA…"
+        guard !sources.isEmpty else {
+            message = "Chưa chọn file IPA nào."
+            return
+        }
+        busy = "Đang nhập \(sources.count) file IPA…"
+        let dir = self.dir
         Task.detached(priority: .userInitiated) {
             var added: [String] = []
             var blocked: [String] = []
             var failed: [String] = []
             for (index, src) in sources.enumerated() {
                 await MainActor.run {
-                    self.busy = sources.count > 1
-                        ? "Đang nhập IPA \(index + 1)/\(sources.count): \(src.lastPathComponent)"
-                        : "Đang đọc và phân loại IPA…"
+                    self.busy = "Đang nhập IPA \(index + 1)/\(sources.count): \(src.lastPathComponent)"
                 }
                 let scoped = src.startAccessingSecurityScopedResource()
-                guard let info = inspectIPA(src) else {
-                    if scoped { src.stopAccessingSecurityScopedResource() }
-                    failed.append(src.lastPathComponent)
+                defer { if scoped { src.stopAccessingSecurityScopedResource() } }
+                guard src.pathExtension.lowercased() == "ipa" else {
+                    failed.append("\(src.lastPathComponent): không phải file .ipa")
+                    continue
+                }
+                let (info, inspectError) = inspectIPA(src)
+                guard let info else {
+                    failed.append("\(src.lastPathComponent): \(inspectError ?? "không đọc được cấu trúc IPA")")
                     continue
                 }
                 let id = UUID().uuidString
                 let fileName = id + ".ipa"
-                let dest = await self.dir.appendingPathComponent(fileName)
+                let dest = dir.appendingPathComponent(fileName)
                 do {
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    if FileManager.default.fileExists(atPath: dest.path) {
+                        try FileManager.default.removeItem(at: dest)
+                    }
                     try FileManager.default.copyItem(at: src, to: dest)
                 } catch {
-                    if scoped { src.stopAccessingSecurityScopedResource() }
-                    failed.append(src.lastPathComponent)
+                    failed.append("\(src.lastPathComponent): không sao chép được vào thư viện (\(error.localizedDescription))")
                     continue
                 }
-                if scoped { src.stopAccessingSecurityScopedResource() }
                 var iconFile: String? = nil
                 if let icon = info.icon {
                     iconFile = id + ".png"
-                    try? icon.write(to: await self.dir.appendingPathComponent(iconFile!))
+                    try? icon.write(to: dir.appendingPathComponent(iconFile!))
                 }
                 let size = (try? FileManager.default.attributesOfItem(atPath: dest.path)[.size] as? NSNumber)?.int64Value ?? 0
                 let item = IPAItem(id: id, fileName: fileName, name: info.name, version: info.version,
@@ -419,24 +450,22 @@ final class Library: ObservableObject {
                     self.items.insert(item, at: 0); self.save()
                 }
                 if info.kind == .decryptedUnsigned { blocked.append(info.name) } else { added.append(info.name) }
+                // Bản sao tạm do trình chọn file tạo ra: xóa sau khi đã chép vào thư viện
+                if src.path.contains("/tmp/") || src.path.hasPrefix(FileManager.default.temporaryDirectory.path) {
+                    try? FileManager.default.removeItem(at: src)
+                }
             }
             await MainActor.run {
                 self.busy = ""
-                if sources.count == 1 {
-                    if let name = blocked.first {
-                        self.message = "Đã nhập \(name), nhưng file này đã giải mã và chưa ký nên không cài trực tiếp được.\n\nHãy ký bằng SideStore hoặc chứng chỉ của bạn trước, rồi nhập lại bản đã ký."
-                    } else if let name = failed.first {
-                        self.message = "Không đọc được file \(name). Hãy chắc chắn file là IPA hợp lệ."
-                    }
-                    return
-                }
                 var lines: [String] = []
-                if !added.isEmpty { lines.append("Đã thêm \(added.count) IPA: \(added.joined(separator: ", ")).") }
+                if !added.isEmpty { lines.append("Đã thêm \(added.count) IPA vào thư viện: \(added.joined(separator: ", ")).") }
                 if !blocked.isEmpty {
                     lines.append("Đã nhập nhưng bị chặn cài trực tiếp vì đã giải mã chưa ký (\(blocked.count)): \(blocked.joined(separator: ", ")). Hãy ký bằng SideStore hoặc chứng chỉ trước, rồi nhập lại bản đã ký.")
                 }
-                if !failed.isEmpty { lines.append("Không đọc được \(failed.count) file: \(failed.joined(separator: ", ")).") }
-                if !lines.isEmpty { self.message = lines.joined(separator: "\n\n") }
+                if !failed.isEmpty { lines.append("Không nhập được \(failed.count) file:\n" + failed.joined(separator: "\n")) }
+                if lines.isEmpty { lines.append("Không nhập được file nào. Hãy thử chọn lại file .ipa.") }
+                self.message = lines.joined(separator: "\n\n")
+                if !added.isEmpty || !blocked.isEmpty { self.tab = 0 }
             }
         }
     }
@@ -476,7 +505,7 @@ final class Library: ObservableObject {
             var r = URLRequest(url: URL(string: endpoint)!)
             r.httpMethod = "POST"; r.timeoutInterval = 30
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            r.setValue("IPAToolInstall/1.1", forHTTPHeaderField: "User-Agent")
+            r.setValue("IPAToolInstall/1.2", forHTTPHeaderField: "User-Agent")
             r.httpBody = try? JSONSerialization.data(withJSONObject: meta)
             URLSession.shared.dataTask(with: r) { data, resp, _ in
                 let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
@@ -545,12 +574,45 @@ struct KindBadge: View {
     }
 }
 
+// Chỉ cho chọn file .ipa. Khai báo com.apple.itunes.ipa trong Info.plist (đuôi .ipa)
+// giúp file IPA thật trong Tệp chọn được; không thêm .data để không chọn nhầm loại file khác.
 var ipaContentTypes: [UTType] {
     var types: [UTType] = []
     if let t = UTType("com.apple.itunes.ipa") { types.append(t) }
-    if let t = UTType(filenameExtension: "ipa") { types.append(t) }
-    types.append(.data)
+    if let t = UTType(filenameExtension: "ipa"), !types.contains(t) { types.append(t) }
     return types
+}
+
+// Trình chọn file chuẩn của iOS qua delegate, thay fileImporter của SwiftUI:
+// bản 1.1 có hai fileImporter trong hai tab, bấm Mở xong kết quả có thể không
+// được trả về nên app đứng im. asCopy=true để hệ thống chép file vào vùng tạm
+// của app, tránh lỗi quyền security-scoped khi đọc/sao chép file lớn.
+struct IPAPicker: UIViewControllerRepresentable {
+    var onPick: ([URL]) -> Void
+    var onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: ipaContentTypes, asCopy: true)
+        picker.allowsMultipleSelection = true
+        picker.shouldShowFileExtensions = true
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        var parent: IPAPicker
+        init(_ parent: IPAPicker) { self.parent = parent }
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            parent.onPick(urls)
+        }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+            parent.onCancel()
+        }
+    }
 }
 
 struct LibraryView: View {
@@ -601,8 +663,11 @@ struct LibraryView: View {
             .toolbar {
                 Button { picker = true } label: { Image(systemName: "plus") }
             }
-            .fileImporter(isPresented: $picker, allowedContentTypes: ipaContentTypes, allowsMultipleSelection: true) { result in
-                if case .success(let urls) = result { lib.add(fromMany: urls) }
+            .sheet(isPresented: $picker) {
+                IPAPicker(onPick: { urls in
+                    picker = false
+                    lib.add(fromMany: urls)
+                }, onCancel: { picker = false })
             }
         }
         .navigationViewStyle(.stack)
@@ -695,8 +760,11 @@ struct ImportView: View {
                 }
             }
             .navigationTitle("Nhập IPA")
-            .fileImporter(isPresented: $picker, allowedContentTypes: ipaContentTypes, allowsMultipleSelection: true) { result in
-                if case .success(let urls) = result { lib.add(fromMany: urls) }
+            .sheet(isPresented: $picker) {
+                IPAPicker(onPick: { urls in
+                    picker = false
+                    lib.add(fromMany: urls)
+                }, onCancel: { picker = false })
             }
         }
         .navigationViewStyle(.stack)
@@ -713,7 +781,7 @@ struct SettingsView: View {
                         LogoMark(size: 56)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("IPATool Install").font(.headline)
-                            Text("Cài IPA một chạm · phiên bản 1.1").font(.caption).foregroundColor(.secondary)
+                            Text("Cài IPA một chạm · phiên bản 1.2").font(.caption).foregroundColor(.secondary)
                         }
                     }
                     .padding(.vertical, 4)
@@ -748,10 +816,10 @@ struct IPAToolInstallApp: App {
     @AppStorage("appearance") private var appearance = 0
     var body: some Scene {
         WindowGroup {
-            TabView {
-                LibraryView().tabItem { Label("Thư viện", systemImage: "square.stack.3d.up.fill") }
-                ImportView().tabItem { Label("Nhập", systemImage: "plus.circle.fill") }
-                SettingsView().tabItem { Label("Cài đặt", systemImage: "gearshape.fill") }
+            TabView(selection: $lib.tab) {
+                LibraryView().tabItem { Label("Thư viện", systemImage: "square.stack.3d.up.fill") }.tag(0)
+                ImportView().tabItem { Label("Nhập", systemImage: "plus.circle.fill") }.tag(1)
+                SettingsView().tabItem { Label("Cài đặt", systemImage: "gearshape.fill") }.tag(2)
             }
             .environmentObject(lib)
             .preferredColorScheme(appearance == 1 ? .light : appearance == 2 ? .dark : nil)
