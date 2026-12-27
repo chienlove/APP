@@ -1,74 +1,28 @@
-# SideStore vi4.7-direct8 test 2026-12-26 (direct7 + GrandSlam app headers, anisette identity retry, leftover translation, retry)
+# IPATool Install 1.0 — cai IPA mot cham + nhan biet loai IPA, 2026-12-27
 all:
 	set -euo pipefail; \
-	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
-	rm -rf upstream; \
-	echo "::notice::stage clone"; git clone --filter=blob:none https://github.com/SideStore/SideStore.git upstream; \
-	git -C upstream checkout 613382511840fe3a8bcbb604eeb16edee492ce8e; \
-	echo "::notice::stage submodule"; git -C upstream submodule update --init --recursive; \
-	actual="$$(git -C upstream/Dependencies/minimuxer rev-parse HEAD)"; \
-	echo "minimuxer HEAD: $$actual"; \
-	test "$$actual" = "f7799c48a95a09ec4c94a8df58b0a55e0d8bb2bb"; \
-	echo "::notice::stage patch"; curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/minimuxer-heartbeat.patch -o /tmp/minimuxer-heartbeat.patch; \
-	git -C upstream/Dependencies/minimuxer apply --check /tmp/minimuxer-heartbeat.patch; \
-	git -C upstream/Dependencies/minimuxer apply /tmp/minimuxer-heartbeat.patch; \
-	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/sidestore-vi.patch -o /tmp/sidestore-vi.patch; \
-	git -C upstream apply --check /tmp/sidestore-vi.patch; \
-	git -C upstream apply /tmp/sidestore-vi.patch; \
-	grep -Fq 'Mac OS X;26.6;25F84' upstream/SideStore/AppConstants.swift; \
-	grep -Fq 'let resolvedClientInfo   = AppConstants.Anisette.defaultClientInfo' upstream/SideStore/Core/Anisette/AnisetteConfigManager.swift; \
-	grep -Fq 'useOnDeviceAnisette): false' 'upstream/AltStore/Core/Extensions/UserDefaults+AltStore.swift'; \
-	grep -Fq 'Việt hóa: Chien Love' upstream/AltStore/Settings/SettingsViewController.swift; \
-	grep -Fq 'holdLockdownHeartbeat(serviceName: serviceName)' upstream/Dependencies/minimuxer/DeviceGateway/idevice/IdeviceGateway.swift; \
-	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/minimuxer-direct.patch -o /tmp/minimuxer-direct.patch; \
-	git -C upstream/Dependencies/minimuxer apply --check /tmp/minimuxer-direct.patch; \
-	git -C upstream/Dependencies/minimuxer apply /tmp/minimuxer-direct.patch; \
-	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/sidestore-direct.patch -o /tmp/sidestore-direct.patch; \
-	git -C upstream apply --check /tmp/sidestore-direct.patch; \
-	git -C upstream apply /tmp/sidestore-direct.patch; \
-	grep -Fq 'case directLocal' upstream/Dependencies/minimuxer/Sources/MinimuxerApi.swift; \
-	grep -Fq 'IPV6_BOUND_IF' upstream/Dependencies/minimuxer/Sources/Services/DirectLockdownProxy.swift; \
-	grep -Fq '::ffff:' upstream/Dependencies/minimuxer/Sources/Services/NetworkObserverService.swift; \
-	grep -Fq 'Kết nối trực tiếp không VPN' 'upstream/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift'; \
-	grep -Fq 'useDirectConnection): false' 'upstream/AltStore/Core/Extensions/UserDefaults+AltStore.swift'; \
-	grep -Fq 'refreshDirectStatus' 'upstream/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift'; \
-	grep -Fq '.padding(.top, 16)' 'upstream/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift'; \
-	grep -Fq '.background(Color(.systemGroupedBackground))' 'upstream/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift'; \
-	grep -Fq 'SideStore không kết nối được tới điểm cuối của thiết bị' upstream/SideStore/Core/Operations/Errors/OperationError.swift; \
-	grep -Fq '!ConnectionConfig.shared.useDirectConnection' upstream/SideStore/Core/Operations/PipelineRunner.swift; \
-	grep -Fq 'profileDates' upstream/SideStore/Core/Operations/StandaloneOperations/InjectBatchProfilesOperation.swift; \
-	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/sidestore-direct7.patch -o /tmp/sidestore-direct7.patch; \
-	git -C upstream apply --check /tmp/sidestore-direct7.patch; \
-	git -C upstream apply /tmp/sidestore-direct7.patch; \
-	grep -Fq 'ensureLockdownRecordAvailable' upstream/SideStore/Core/Pairing/PairingFileManager.swift; \
-	grep -Fq 'Chỉ Remote Pairing' 'upstream/SideStore/Views/Settings/Advanced/Connection/ConnectionConfigView.swift'; \
-	grep -Fq 'profileInstall=success' upstream/SideStore/Core/DeviceApi/MinimuxerWrapper.swift; \
-	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/sidesign-direct8.patch -o /tmp/sidesign-direct8.patch; \
-	git -C upstream/Dependencies/SideSign apply --check /tmp/sidesign-direct8.patch; \
-	git -C upstream/Dependencies/SideSign apply /tmp/sidesign-direct8.patch; \
-	grep -Fq 'X-Apple-I-Client-Bundle-Id' upstream/Dependencies/SideSign/Sources/DeveloperPortal/Authentication.swift; \
-	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/sidestore-heartbeat-build/patches/sidestore-direct8.patch -o /tmp/sidestore-direct8.patch; \
-	git -C upstream apply --check /tmp/sidestore-direct8.patch; \
-	git -C upstream apply /tmp/sidestore-direct8.patch; \
-	grep -Fq 'attempt < 20' upstream/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swift; \
-	grep -Fq 'Apple ID của bạn được dùng để cấu hình' upstream/AltStore/Authentication/Authentication.storyboard; \
-	grep -Fq 'Việt hóa: Chien Love' upstream/AltStore/Settings/SettingsViewController.swift; \
-	echo "::notice::stage tools"; mkdir -p /tmp/tools; arch="$$(uname -m)"; case "$$arch" in arm64) asset=ldid_macosx_arm64;; x86_64) asset=ldid_macosx_x86_64;; *) echo "::error::unsupported arch $$arch"; exit 1;; esac; curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$$asset" -o /tmp/tools/ldid; chmod +x /tmp/tools/ldid; printf '#!/bin/sh\nexec cat\n' > /tmp/tools/xcbeautify; chmod +x /tmp/tools/xcbeautify; export PATH="/tmp/tools:$$PATH"; command -v ldid; command -v xcbeautify; ldid 2>&1 | head -1 || true; \
-	echo "::notice::stage build"; cd upstream; \
-	version="$$(python3 scripts/ci/workflow.py get-marketing-version)"; \
-	python3 scripts/ci/workflow.py set-marketing-version "$${version}-vi4.7-direct8"; \
-	status=0; { set -e; mkdir -p build/logs; echo "::notice::stage make-build"; NSUnbufferedIO=YES make -B build 2>&1 | tee build/logs/build.log | xcbeautify --renderer github-actions; echo "::notice::stage fakesign"; make fakesign | tee -a build/logs/build.log; echo "::notice::stage ipa"; make ipa | tee -a build/logs/build.log; } > /tmp/sidestore-build.log 2>&1 || status=$$?; cp /tmp/sidestore-build.log /tmp/app_build.log; tail -120 /tmp/sidestore-build.log; echo "::notice::build-status $$status"; test $$status -eq 0 || python3 -c "import pathlib; lines=[]; [lines.extend(pathlib.Path(p).read_text(errors='ignore').splitlines()) for p in ['/tmp/sidestore-build.log','build/logs/build.log'] if pathlib.Path(p).exists()]; hits=[x for x in lines if any(k in x.lower() for k in [': error:','build failed','fatal error','command failed'])][:20] or lines[-20:]; [print('::error::'+x.replace('%','%25').replace(chr(13),'%0D')[:500]) for x in hits]"; test $$status -eq 0; \
-	echo "::notice::stage post-check"; ls -lh; ls -lh *.ipa 2>/dev/null || echo "::error::no ipa in upstream root"; \
-	test -f SideStore.ipa; \
-	cp SideStore.ipa ../APP.ipa; \
-	cd ..; \
-	unzip -l APP.ipa > /tmp/ipa-list.txt; grep -Fq 'Payload/SideStore.app/SideStore' /tmp/ipa-list.txt; echo "::notice::ipa-list-ok"; \
-	rm -rf /tmp/ipa-check; mkdir -p /tmp/ipa-check; \
-	unzip -q APP.ipa 'Payload/SideStore.app/Info.plist' -d /tmp/ipa-check; \
-	bundle_id="$$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /tmp/ipa-check/Payload/SideStore.app/Info.plist)"; \
-	echo "CFBundleIdentifier: $$bundle_id"; \
-	case "$$bundle_id" in com.SideStore.SideStore*) ;; *) echo "Unexpected bundle ID" >&2; exit 1;; esac; \
-	shasum -a 256 APP.ipa; ls -lh APP.ipa; \
+	echo "::notice::stage xcode"; xcodebuild -version; \
+	rm -rf work; mkdir -p work/Payload/IPAToolInstall.app; \
+	curl -fsSL https://raw.githubusercontent.com/chienlove/APP/ipatool-install/ipatool-install/App.swift -o work/App.swift; \
+	grep -Fq 'IPAToolInstallApp' work/App.swift; grep -Fq 'decryptedUnsigned' work/App.swift; \
+	SDK="$$(xcrun --sdk iphoneos --show-sdk-path)"; \
+	echo "::notice::stage compile sdk=$$SDK"; \
+	xcrun -sdk iphoneos swiftc -O -parse-as-library -target arm64-apple-ios16.0 -sdk "$$SDK" work/App.swift -o work/Payload/IPAToolInstall.app/IPAToolInstall 2>/tmp/swiftc.err || { python3 -c "import pathlib;ls=pathlib.Path('/tmp/swiftc.err').read_text(errors='replace').splitlines();print('::error::'+'%0A'.join(ls[:50]))"; exit 1; }; \
+	printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0"><dict>' '<key>CFBundleExecutable</key><string>IPAToolInstall</string>' '<key>CFBundleIdentifier</key><string>net.storeios.ipatoolinstall</string>' '<key>CFBundleName</key><string>IPATool Install</string>' '<key>CFBundleDisplayName</key><string>IPATool Install</string>' '<key>CFBundlePackageType</key><string>APPL</string>' '<key>CFBundleShortVersionString</key><string>1.0</string>' '<key>CFBundleVersion</key><string>1</string>' '<key>LSRequiresIPhoneOS</key><true/>' '<key>MinimumOSVersion</key><string>16.0</string>' '<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>' '<key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon1024</string></array><key>CFBundleIconName</key><string>AppIcon1024</string></dict></dict>' '<key>UILaunchStoryboardName</key><string></string>' '<key>NSLocalNetworkUsageDescription</key><string>IPATool Install mở máy chủ cục bộ trên máy này để iOS cài IPA nguyên trạng.</string>' '<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>' '</dict></plist>' > work/Payload/IPAToolInstall.app/Info.plist; \
+	python3 -c "import struct,zlib,math; W=1024; rows=[]; \
+	def px(x,y): \
+	 t=(x+y)/(2*W); r=int(26+(115-26)*t); g=int(115+(64-115)*t); b=int(255+(242-255)*t); \
+	 dx=x-512; \
+	 arrow=(abs(dx)<58 and 215<y<520) or (abs(dx)<(y-460)*0.95 and 460<y<600); \
+	 tray=(262<x<762 and 720<y<800) or (262<x<332 and 640<y<800) or (692<x<762 and 640<y<800); \
+	 return b'\xff\xff\xff' if (arrow or tray) else bytes((r,g,b)); \
+	[rows.append(b'\x00'+b''.join(px(x,y) for x in range(W))) for y in range(W)]; raw=b''.join(rows); chunk=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff); png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',W,W,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(raw))+chunk(b'IEND',b''); open('work/Payload/IPAToolInstall.app/AppIcon1024.png','wb').write(png)"; \
+	mkdir -p /tmp/tools; arch="$$(uname -m)"; case "$$arch" in arm64) asset=ldid_macosx_arm64;; x86_64) asset=ldid_macosx_x86_64;; *) echo "::error::unsupported arch $$arch"; exit 1;; esac; \
+	curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$$asset" -o /tmp/tools/ldid; chmod +x /tmp/tools/ldid; \
+	/tmp/tools/ldid -S work/Payload/IPAToolInstall.app/IPAToolInstall; \
+	cd work; zip -qry ../APP.ipa Payload; cd ..; \
+	unzip -t APP.ipa >/dev/null; unzip -l APP.ipa; ls -lh APP.ipa; shasum -a 256 APP.ipa; \
 	git config user.name "github-actions"; git config user.email "actions@github.com"; \
-	git checkout -B sidestore-direct8-ipa; git add -f APP.ipa; git commit -m "SideStore vi4.7-direct8 test IPA"; git push -f origin sidestore-direct8-ipa; \
-	echo "::notice::ipa-pushed-branch sidestore-direct8-ipa"
+	git checkout -B ipatool-install-ipa; git add -f APP.ipa; \
+	git commit -m "IPATool Install 1.0 IPA"; git push -f origin ipatool-install-ipa; \
+	echo "::notice::ipa-pushed-branch ipatool-install-ipa"
