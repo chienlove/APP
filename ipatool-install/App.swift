@@ -8,20 +8,20 @@ enum IPAKind: String, Codable {
     case encryptedOriginal, decryptedUnsigned, decryptedSigned, encryptedResigned, unknown
     var label: String {
         switch self {
-        case .encryptedOriginal: return "Mã hóa gốc App Store"
-        case .decryptedUnsigned: return "Đã giải mã · chưa ký"
-        case .decryptedSigned: return "Đã giải mã · đã ký chứng chỉ"
-        case .encryptedResigned: return "Mã hóa · có dấu hiệu ký lại"
-        case .unknown: return "Không xác định"
+        case .encryptedOriginal: return "Bản gốc App Store"
+        case .decryptedUnsigned: return "Chưa ký"
+        case .decryptedSigned: return "Đã ký"
+        case .encryptedResigned: return "Có dấu hiệu đã sửa"
+        case .unknown: return "Không rõ"
         }
     }
     var explain: String {
         switch self {
-        case .encryptedOriginal: return "File gốc còn mã hóa FairPlay, gắn tài khoản Apple đã mua. Cài một chạm được, mở được khi đúng tài khoản đó."
-        case .decryptedUnsigned: return "File đã giải mã sạch nhưng chưa ký chứng chỉ nên iOS không cài trực tiếp được. Hãy ký bằng SideStore hoặc chứng chỉ của bạn trước, rồi nhập lại bản đã ký."
-        case .decryptedSigned: return "File đã giải mã và đã ký lại bằng chứng chỉ. Cài một chạm được nếu chứng chỉ còn hạn và máy đã tin cậy nhà phát triển."
-        case .encryptedResigned: return "File còn mã hóa nhưng có provisioning profile, dấu hiệu đã ký lại hoặc không nhất quán. Cài có thể thất bại hoặc mở không được."
-        case .unknown: return "Không đọc được cấu trúc mã hóa của file này."
+        case .encryptedOriginal: return "Bản gốc từ App Store. Cài được, nhưng mở app cần đúng Apple ID đã mua."
+        case .decryptedUnsigned: return "File này chưa ký nên không cài được. Ký bằng SideStore hoặc chứng chỉ của bạn rồi nhập lại."
+        case .decryptedSigned: return "File đã ký chứng chỉ. Cài được nếu chứng chỉ còn hạn."
+        case .encryptedResigned: return "File có dấu hiệu đã bị sửa. Cài có thể lỗi, hoặc cài xong mở không được."
+        case .unknown: return "Không đọc được thông tin trong file này."
         }
     }
     var canInstall: Bool { self == .encryptedOriginal || self == .decryptedSigned || self == .encryptedResigned }
@@ -170,22 +170,22 @@ func inspectIPA(_ url: URL) -> (info: IPAInfo?, error: String?) {
     do {
         data = try Data(contentsOf: url, options: .mappedIfSafe)
     } catch {
-        return (nil, "không mở được file (\(error.localizedDescription))")
+        return (nil, "không mở được file")
     }
     let entries = zipEntries(data)
     if entries.isEmpty {
-        return (nil, "file không phải gói IPA/ZIP hợp lệ")
+        return (nil, "file bị hỏng hoặc không phải IPA")
     }
     guard let infoEntry = entries.first(where: {
         let p = $0.name.split(separator: "/")
         return p.count == 3 && p[0] == "Payload" && p[1].hasSuffix(".app") && p[2] == "Info.plist"
     }) else {
-        return (nil, "không thấy Payload/*.app/Info.plist, file không phải IPA ứng dụng")
+        return (nil, "không phải file IPA")
     }
     guard let infoData = zipData(data, infoEntry),
           let plist = (try? PropertyListSerialization.propertyList(from: infoData, format: nil)) as? [String: Any]
     else {
-        return (nil, "không đọc được Info.plist trong IPA")
+        return (nil, "không đọc được thông tin app trong file")
     }
     let appDir = infoEntry.name.split(separator: "/")[1]
     let base = "Payload/\(appDir)/"
@@ -225,7 +225,7 @@ func inspectIPA(_ url: URL) -> (info: IPAInfo?, error: String?) {
         kind: kind, icon: icon), nil)
 }
 
-// MARK: - Máy chủ cục bộ + tệp kê khai
+// MARK: - Cài đặt
 final class LocalInstallServer {
     static let shared = LocalInstallServer()
     private var fd: Int32 = -1
@@ -400,10 +400,10 @@ final class Library: ObservableObject {
     func add(from src: URL) { add(fromMany: [src]) }
     func add(fromMany sources: [URL]) {
         guard !sources.isEmpty else {
-            message = "Chưa chọn file IPA nào."
+            message = "Bạn chưa chọn file nào."
             return
         }
-        busy = "Đang nhập \(sources.count) file IPA…"
+        busy = "Đang thêm \(sources.count) file…"
         let dir = self.dir
         Task.detached(priority: .userInitiated) {
             var added: [String] = []
@@ -411,7 +411,7 @@ final class Library: ObservableObject {
             var failed: [String] = []
             for (index, src) in sources.enumerated() {
                 await MainActor.run {
-                    self.busy = "Đang nhập IPA \(index + 1)/\(sources.count): \(src.lastPathComponent)"
+                    self.busy = "Đang thêm \(index + 1)/\(sources.count): \(src.lastPathComponent)"
                 }
                 let scoped = src.startAccessingSecurityScopedResource()
                 defer { if scoped { src.stopAccessingSecurityScopedResource() } }
@@ -421,7 +421,7 @@ final class Library: ObservableObject {
                 }
                 let (info, inspectError) = inspectIPA(src)
                 guard let info else {
-                    failed.append("\(src.lastPathComponent): \(inspectError ?? "không đọc được cấu trúc IPA")")
+                    failed.append("\(src.lastPathComponent): \(inspectError ?? "không đọc được file")")
                     continue
                 }
                 let id = UUID().uuidString
@@ -434,7 +434,7 @@ final class Library: ObservableObject {
                     }
                     try FileManager.default.copyItem(at: src, to: dest)
                 } catch {
-                    failed.append("\(src.lastPathComponent): không sao chép được vào thư viện (\(error.localizedDescription))")
+                    failed.append("\(src.lastPathComponent): không lưu được vào app")
                     continue
                 }
                 var iconFile: String? = nil
@@ -458,12 +458,12 @@ final class Library: ObservableObject {
             await MainActor.run {
                 self.busy = ""
                 var lines: [String] = []
-                if !added.isEmpty { lines.append("Đã thêm \(added.count) IPA vào thư viện: \(added.joined(separator: ", ")).") }
+                if !added.isEmpty { lines.append("Đã thêm \(added.count) app: \(added.joined(separator: ", ")).") }
                 if !blocked.isEmpty {
-                    lines.append("Đã nhập nhưng bị chặn cài trực tiếp vì đã giải mã chưa ký (\(blocked.count)): \(blocked.joined(separator: ", ")). Hãy ký bằng SideStore hoặc chứng chỉ trước, rồi nhập lại bản đã ký.")
+                    lines.append("\(blocked.count) file chưa ký nên không cài được: \(blocked.joined(separator: ", ")). Ký bằng SideStore hoặc chứng chỉ của bạn rồi thêm lại.")
                 }
-                if !failed.isEmpty { lines.append("Không nhập được \(failed.count) file:\n" + failed.joined(separator: "\n")) }
-                if lines.isEmpty { lines.append("Không nhập được file nào. Hãy thử chọn lại file .ipa.") }
+                if !failed.isEmpty { lines.append("Không thêm được \(failed.count) file:\n" + failed.joined(separator: "\n")) }
+                if lines.isEmpty { lines.append("Không thêm được file nào. Thử chọn lại nhé.") }
                 self.message = lines.joined(separator: "\n\n")
                 if !added.isEmpty || !blocked.isEmpty { self.tab = 0 }
             }
@@ -471,13 +471,13 @@ final class Library: ObservableObject {
     }
     func download(from urlString: String) {
         guard let url = URL(string: urlString.trimmingCharacters(in: .whitespaces)), url.scheme == "https" || url.scheme == "http" else {
-            message = "Liên kết không hợp lệ. Hãy dán liên kết tải trực tiếp file .ipa."
+            message = "Liên kết không đúng. Dán liên kết tải file .ipa nhé."
             return
         }
-        busy = "Đang tải IPA…"
+        busy = "Đang tải…"
         URLSession.shared.downloadTask(with: url) { tmp, _, err in
             DispatchQueue.main.async {
-                if let err { self.busy = ""; self.message = "Tải thất bại: \(err.localizedDescription)"; return }
+                if let err { self.busy = ""; self.message = "Tải không được. Kiểm tra lại liên kết và mạng rồi thử lại."; return }
                 guard let tmp else { self.busy = ""; return }
                 let dest = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".ipa")
                 try? FileManager.default.moveItem(at: tmp, to: dest)
@@ -492,25 +492,30 @@ final class Library: ObservableObject {
     }
     func install(_ item: IPAItem) {
         guard item.kind.canInstall else {
-            message = "Không cài trực tiếp được file này.\n\n\(item.kind.explain)"
+            message = "File này không cài được.\n\n\(item.kind.explain)"
             return
         }
-        busy = "Đang mở máy chủ cục bộ và tạo tệp kê khai…"
+        busy = "Đang chuẩn bị cài…"
         guard let localURL = LocalInstallServer.shared.start(fileURL: fileURL(item)) else {
-            busy = ""; message = "Không mở được máy chủ cục bộ trên máy này."
+            busy = ""; message = "Không chuẩn bị được để cài. Thử lại nhé."
             return
         }
-        let meta: [String: Any] = ["url": localURL, "bundleId": item.bundleID, "title": item.name, "version": item.version]
-        func post(_ endpoint: String, _ done: @escaping ([String: Any]?) -> Void) {
+        let meta: [String: Any] = ["ipaUrl": localURL, "packageUrl": localURL, "name": item.name, "title": item.name, "version": item.version, "bundleId": item.bundleID, "size": item.size, "minOs": item.minOS]
+        func post(_ endpoint: String, _ done: @escaping ([String: Any]?, String?) -> Void) {
             var r = URLRequest(url: URL(string: endpoint)!)
             r.httpMethod = "POST"; r.timeoutInterval = 30
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            r.setValue("IPAToolInstall/1.2", forHTTPHeaderField: "User-Agent")
+            r.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1 IPAToolInstall/1.3", forHTTPHeaderField: "User-Agent")
             r.httpBody = try? JSONSerialization.data(withJSONObject: meta)
-            URLSession.shared.dataTask(with: r) { data, resp, _ in
+            URLSession.shared.dataTask(with: r) { data, resp, err in
                 let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
                 let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-                DispatchQueue.main.async { done(code >= 200 && code < 300 ? json : nil) }
+                var reason: String? = nil
+                if let err { reason = "không nối được tới máy chủ (\(err.localizedDescription))" }
+                else if code < 200 || code >= 300 {
+                    reason = (json?["error"] as? String) ?? "máy chủ trả lỗi \(code)"
+                }
+                DispatchQueue.main.async { done(reason == nil ? json : nil, reason) }
             }.resume()
         }
         func manifest(from json: [String: Any]?) -> String? {
@@ -518,15 +523,10 @@ final class Library: ObservableObject {
             if let id = json?["id"] as? String { return "https://install.storeios.net/plist/\(id).plist" }
             return nil
         }
-        post("https://install.storeios.net/api/local-manifest") { json in
+        post("https://install.storeios.net/api/local-manifest") { json, reason in
             if let m = manifest(from: json) { self.openManifest(m); return }
-            post("https://install.storeios.net/api/links") { json2 in
-                if let m = manifest(from: json2) { self.openManifest(m) }
-                else {
-                    self.busy = ""
-                    self.message = "Máy chủ cục bộ đã mở, nhưng install.storeios.net chưa tạo được tệp kê khai cho địa chỉ cục bộ. IPA chưa được tải lên máy chủ."
-                }
-            }
+            self.busy = ""
+            self.message = "Chưa cài được. Lý do: \(reason ?? "máy chủ không trả về liên kết cài"). Thử lại sau ít phút nhé."
         }
     }
     func openManifest(_ manifest: String) {
@@ -536,7 +536,7 @@ final class Library: ObservableObject {
         let enc = manifest.addingPercentEncoding(withAllowedCharacters: allowed) ?? manifest
         if let u = URL(string: "itms-services://?action=download-manifest&url=\(enc)") {
             UIApplication.shared.open(u)
-            message = "Khi hộp hệ thống hiện, bấm Cài đặt. Giữ IPATool Install mở, không khóa màn hình cho tới khi tải xong."
+            message = "Bấm Cài đặt khi iOS hỏi. Đừng khóa màn hình cho tới khi cài xong."
         }
     }
 }
@@ -624,12 +624,12 @@ struct LibraryView: View {
                 if lib.items.isEmpty {
                     VStack(spacing: 16) {
                         LogoMark(size: 76)
-                        Text("Thư viện IPA trống").font(.title3.weight(.semibold))
-                        Text("Nhập file IPA từ Tệp hoặc dán liên kết tải.\nApp tự nhận biết IPA mã hóa gốc, đã giải mã chưa ký hay đã ký chứng chỉ.")
+                        Text("Chưa có app nào").font(.title3.weight(.semibold))
+                        Text("Thêm file IPA từ Tệp, hoặc dán liên kết tải ở tab Nhập.")
                             .font(.subheadline).foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
                         Button { picker = true } label: {
-                            Label("Nhập IPA từ Tệp", systemImage: "folder.badge.plus")
+                            Label("Thêm từ Tệp", systemImage: "folder.badge.plus")
                                 .font(.headline).padding(.horizontal, 22).padding(.vertical, 12)
                         }
                         .buttonStyle(.borderedProminent)
@@ -659,7 +659,7 @@ struct LibraryView: View {
                     .listStyle(.plain)
                 }
             }
-            .navigationTitle("Thư viện IPA")
+            .navigationTitle("Thư viện")
             .toolbar {
                 Button { picker = true } label: { Image(systemName: "plus") }
             }
@@ -699,20 +699,20 @@ struct DetailView: View {
                     Divider()
                     row("iOS tối thiểu", item.minOS)
                     Divider()
-                    row("Bundle ID", item.bundleID)
+                    row("Mã app", item.bundleID)
                     Divider()
-                    row("Loại IPA", item.kind.label)
+                    row("Loại file", item.kind.label)
                 }
                 if item.kind.canInstall {
                     Button { lib.install(item) } label: {
-                        Label("Cài đặt một chạm", systemImage: "arrow.down.circle.fill")
+                        Label("Cài đặt", systemImage: "arrow.down.circle.fill")
                             .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 14)
                     }
                     .buttonStyle(.borderedProminent)
-                    Text("IPA được phục vụ nguyên trạng từ chính máy này, không tải lên máy chủ, không ký lại. Giữ app mở và không khóa màn hình trong lúc cài.")
+                    Text("Giữ app này mở và đừng khóa màn hình trong lúc cài.")
                         .font(.caption).foregroundColor(.secondary).multilineTextAlignment(.center)
                 } else {
-                    Label("Không cài trực tiếp được", systemImage: "hand.raised.fill")
+                    Label("Không cài được", systemImage: "hand.raised.fill")
                         .font(.headline).foregroundColor(.red)
                         .frame(maxWidth: .infinity).padding(.vertical, 14)
                         .background(Color.red.opacity(0.12))
@@ -741,25 +741,25 @@ struct ImportView: View {
     var body: some View {
         NavigationView {
             Form {
-                Section("Từ ứng dụng Tệp") {
+                Section("Từ Tệp") {
                     Button { picker = true } label: {
-                        Label("Chọn file IPA…", systemImage: "folder.badge.plus")
+                        Label("Chọn file IPA", systemImage: "folder.badge.plus")
                     }
                 }
-                Section("Từ liên kết tải trực tiếp") {
+                Section("Từ liên kết") {
                     TextField("https://…/app.ipa", text: $link)
                         .keyboardType(.URL).autocapitalization(.none).disableAutocorrection(true)
                     Button {
                         lib.download(from: link); link = ""
-                    } label: { Label("Tải và nhập vào thư viện", systemImage: "arrow.down.circle") }
+                    } label: { Label("Tải về", systemImage: "arrow.down.circle") }
                     .disabled(link.isEmpty)
                 }
                 Section {
-                    Text("App đọc cấu trúc thật của file để phân loại: IPA mã hóa gốc App Store, đã giải mã chưa ký, đã giải mã đã ký chứng chỉ, hoặc mã hóa có dấu hiệu ký lại. File đã giải mã chưa ký sẽ bị chặn cài trực tiếp kèm hướng dẫn.")
+                    Text("Chỉ thêm được file .ipa. File chưa ký sẽ không cài được, app sẽ báo rõ khi bạn thêm.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }
-            .navigationTitle("Nhập IPA")
+            .navigationTitle("Thêm IPA")
             .sheet(isPresented: $picker) {
                 IPAPicker(onPick: { urls in
                     picker = false
@@ -781,14 +781,14 @@ struct SettingsView: View {
                         LogoMark(size: 56)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("IPATool Install").font(.headline)
-                            Text("Cài IPA một chạm · phiên bản 1.2").font(.caption).foregroundColor(.secondary)
+                            Text("Phiên bản 1.3").font(.caption).foregroundColor(.secondary)
                         }
                     }
                     .padding(.vertical, 4)
                 }
                 Section("Tài khoản IPATool") {
                     Label("VIP dùng thử", systemImage: "crown.fill")
-                    Text("Kết nối tài khoản IPATool và đặc quyền VIP sẽ mở ở bản tiếp theo. Bản này dùng để kiểm chứng cài một chạm và nhận biết loại IPA.")
+                    Text("Đăng nhập tài khoản IPATool sẽ có ở bản sau.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
                 Section("Giao diện") {
@@ -799,8 +799,8 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                 }
-                Section("Về cài một chạm") {
-                    Text("IPA mã hóa gốc và IPA đã ký chứng chỉ được cài nguyên trạng qua máy chủ cục bộ trong app và tệp kê khai install.storeios.net. File không được tải lên máy chủ và không bị ký lại. IPA cài qua đường này không có biên nhận App Store nên mua/khôi phục trong app có thể không hoạt động.")
+                Section("Lưu ý") {
+                    Text("File IPA nằm ngay trên máy bạn, không tải lên đâu cả. App cài bằng cách này có thể không mua hoặc khôi phục được gói trong app.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }
@@ -818,7 +818,7 @@ struct IPAToolInstallApp: App {
         WindowGroup {
             TabView(selection: $lib.tab) {
                 LibraryView().tabItem { Label("Thư viện", systemImage: "square.stack.3d.up.fill") }.tag(0)
-                ImportView().tabItem { Label("Nhập", systemImage: "plus.circle.fill") }.tag(1)
+                ImportView().tabItem { Label("Thêm", systemImage: "plus.circle.fill") }.tag(1)
                 SettingsView().tabItem { Label("Cài đặt", systemImage: "gearshape.fill") }.tag(2)
             }
             .environmentObject(lib)
