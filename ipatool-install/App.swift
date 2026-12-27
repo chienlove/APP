@@ -340,7 +340,9 @@ final class LocalInstallServer {
     }
 }
 
-func fdZero(_ set: inout fd_set) { set = fd_set() }
+func fdZero(_ set: inout fd_set) {
+    withUnsafeMutableBytes(of: &set) { memset($0.baseAddress!, 0, $0.count) }
+}
 func fdSet(_ fd: Int32, _ set: inout fd_set) {
     let i = Int(fd) / 32, bit = Int32(1) << (fd % 32)
     withUnsafeMutablePointer(to: &set) { p in
