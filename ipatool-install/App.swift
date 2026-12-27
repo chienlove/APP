@@ -375,38 +375,68 @@ final class Library: ObservableObject {
         guard let f = item.iconFile, let d = try? Data(contentsOf: dir.appendingPathComponent(f)) else { return nil }
         return UIImage(data: d)
     }
-    func add(from src: URL) {
+    func add(from src: URL) { add(fromMany: [src]) }
+    func add(fromMany sources: [URL]) {
+        guard !sources.isEmpty else { return }
         busy = "Đang đọc và phân loại IPA…"
         Task.detached(priority: .userInitiated) {
-            let scoped = src.startAccessingSecurityScopedResource()
-            defer { if scoped { src.stopAccessingSecurityScopedResource() } }
-            guard let info = inspectIPA(src) else {
-                await MainActor.run { self.busy = ""; self.message = "Không đọc được file IPA này. Hãy chắc chắn file là IPA hợp lệ." }
-                return
-            }
-            let id = UUID().uuidString
-            let fileName = id + ".ipa"
-            let dest = await self.dir.appendingPathComponent(fileName)
-            do {
-                try FileManager.default.copyItem(at: src, to: dest)
-            } catch {
-                await MainActor.run { self.busy = ""; self.message = "Không sao chép được file: \(error.localizedDescription)" }
-                return
-            }
-            var iconFile: String? = nil
-            if let icon = info.icon {
-                iconFile = id + ".png"
-                try? icon.write(to: await self.dir.appendingPathComponent(iconFile!))
-            }
-            let size = (try? FileManager.default.attributesOfItem(atPath: dest.path)[.size] as? NSNumber)?.int64Value ?? 0
-            let item = IPAItem(id: id, fileName: fileName, name: info.name, version: info.version,
-                               bundleID: info.bundleID, minOS: info.minOS, size: size,
-                               kind: info.kind, iconFile: iconFile, addedAt: Date())
-            await MainActor.run {
-                self.items.insert(item, at: 0); self.save(); self.busy = ""
-                if info.kind == .decryptedUnsigned {
-                    self.message = "Đã nhập \(info.name), nhưng file này đã giải mã và chưa ký nên không cài trực tiếp được.\n\nHãy ký bằng SideStore hoặc chứng chỉ của bạn trước, rồi nhập lại bản đã ký."
+            var added: [String] = []
+            var blocked: [String] = []
+            var failed: [String] = []
+            for (index, src) in sources.enumerated() {
+                await MainActor.run {
+                    self.busy = sources.count > 1
+                        ? "Đang nhập IPA \(index + 1)/\(sources.count): \(src.lastPathComponent)"
+                        : "Đang đọc và phân loại IPA…"
                 }
+                let scoped = src.startAccessingSecurityScopedResource()
+                guard let info = inspectIPA(src) else {
+                    if scoped { src.stopAccessingSecurityScopedResource() }
+                    failed.append(src.lastPathComponent)
+                    continue
+                }
+                let id = UUID().uuidString
+                let fileName = id + ".ipa"
+                let dest = await self.dir.appendingPathComponent(fileName)
+                do {
+                    try FileManager.default.copyItem(at: src, to: dest)
+                } catch {
+                    if scoped { src.stopAccessingSecurityScopedResource() }
+                    failed.append(src.lastPathComponent)
+                    continue
+                }
+                if scoped { src.stopAccessingSecurityScopedResource() }
+                var iconFile: String? = nil
+                if let icon = info.icon {
+                    iconFile = id + ".png"
+                    try? icon.write(to: await self.dir.appendingPathComponent(iconFile!))
+                }
+                let size = (try? FileManager.default.attributesOfItem(atPath: dest.path)[.size] as? NSNumber)?.int64Value ?? 0
+                let item = IPAItem(id: id, fileName: fileName, name: info.name, version: info.version,
+                                   bundleID: info.bundleID, minOS: info.minOS, size: size,
+                                   kind: info.kind, iconFile: iconFile, addedAt: Date())
+                await MainActor.run {
+                    self.items.insert(item, at: 0); self.save()
+                }
+                if info.kind == .decryptedUnsigned { blocked.append(info.name) } else { added.append(info.name) }
+            }
+            await MainActor.run {
+                self.busy = ""
+                if sources.count == 1 {
+                    if let name = blocked.first {
+                        self.message = "Đã nhập \(name), nhưng file này đã giải mã và chưa ký nên không cài trực tiếp được.\n\nHãy ký bằng SideStore hoặc chứng chỉ của bạn trước, rồi nhập lại bản đã ký."
+                    } else if let name = failed.first {
+                        self.message = "Không đọc được file \(name). Hãy chắc chắn file là IPA hợp lệ."
+                    }
+                    return
+                }
+                var lines: [String] = []
+                if !added.isEmpty { lines.append("Đã thêm \(added.count) IPA: \(added.joined(separator: ", ")).") }
+                if !blocked.isEmpty {
+                    lines.append("Đã nhập nhưng bị chặn cài trực tiếp vì đã giải mã chưa ký (\(blocked.count)): \(blocked.joined(separator: ", ")). Hãy ký bằng SideStore hoặc chứng chỉ trước, rồi nhập lại bản đã ký.")
+                }
+                if !failed.isEmpty { lines.append("Không đọc được \(failed.count) file: \(failed.joined(separator: ", ")).") }
+                if !lines.isEmpty { self.message = lines.joined(separator: "\n\n") }
             }
         }
     }
@@ -446,7 +476,7 @@ final class Library: ObservableObject {
             var r = URLRequest(url: URL(string: endpoint)!)
             r.httpMethod = "POST"; r.timeoutInterval = 30
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            r.setValue("IPAToolInstall/1.0", forHTTPHeaderField: "User-Agent")
+            r.setValue("IPAToolInstall/1.1", forHTTPHeaderField: "User-Agent")
             r.httpBody = try? JSONSerialization.data(withJSONObject: meta)
             URLSession.shared.dataTask(with: r) { data, resp, _ in
                 let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
@@ -515,6 +545,14 @@ struct KindBadge: View {
     }
 }
 
+var ipaContentTypes: [UTType] {
+    var types: [UTType] = []
+    if let t = UTType("com.apple.itunes.ipa") { types.append(t) }
+    if let t = UTType(filenameExtension: "ipa") { types.append(t) }
+    types.append(.data)
+    return types
+}
+
 struct LibraryView: View {
     @EnvironmentObject var lib: Library
     @State private var picker = false
@@ -563,8 +601,8 @@ struct LibraryView: View {
             .toolbar {
                 Button { picker = true } label: { Image(systemName: "plus") }
             }
-            .fileImporter(isPresented: $picker, allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data]) { result in
-                if case .success(let url) = result { lib.add(from: url) }
+            .fileImporter(isPresented: $picker, allowedContentTypes: ipaContentTypes, allowsMultipleSelection: true) { result in
+                if case .success(let urls) = result { lib.add(fromMany: urls) }
             }
         }
         .navigationViewStyle(.stack)
@@ -657,8 +695,8 @@ struct ImportView: View {
                 }
             }
             .navigationTitle("Nhập IPA")
-            .fileImporter(isPresented: $picker, allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data]) { result in
-                if case .success(let url) = result { lib.add(from: url) }
+            .fileImporter(isPresented: $picker, allowedContentTypes: ipaContentTypes, allowsMultipleSelection: true) { result in
+                if case .success(let urls) = result { lib.add(fromMany: urls) }
             }
         }
         .navigationViewStyle(.stack)
@@ -675,7 +713,7 @@ struct SettingsView: View {
                         LogoMark(size: 56)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("IPATool Install").font(.headline)
-                            Text("Cài IPA một chạm · phiên bản 1.0").font(.caption).foregroundColor(.secondary)
+                            Text("Cài IPA một chạm · phiên bản 1.1").font(.caption).foregroundColor(.secondary)
                         }
                     }
                     .padding(.vertical, 4)
