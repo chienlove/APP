@@ -1,4 +1,4 @@
-# SideStore vi4.7-direct9-appleauth test 2026-12-29 retry2 (direct9 + apple-auth v0.1.6 Mac identity on-device anisette, remote fallback)
+# SideStore vi4.7-direct9-appleauth test 2026-12-29 retry3 (direct9 + apple-auth v0.1.6 Mac identity on-device anisette, remote fallback)
 all:
 	set -euo pipefail; \
 	echo "::notice::stage xcode $(uname -m) $(xcodebuild -version | tr "\n" " ")"; xcodebuild -version; xcodebuild -showsdks | grep -i iphoneos || true; \
