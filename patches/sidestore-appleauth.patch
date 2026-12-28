@@ -1,0 +1,121 @@
+diff --git a/AltStore.xcodeproj/project.pbxproj b/AltStore.xcodeproj/project.pbxproj
+--- a/AltStore.xcodeproj/project.pbxproj
++++ b/AltStore.xcodeproj/project.pbxproj
+@@ -17,6 +17,7 @@
+ 		A8E8DEA63059BC8800F69B47 /* CodeSignKit in Frameworks */ = {isa = PBXBuildFile; productRef = A8E8DEA53059BC8800F69B47 /* CodeSignKit */; };
+ 		A8E8DEA93059BC9800F69B47 /* CodeSignKit in Frameworks */ = {isa = PBXBuildFile; productRef = A8E8DEA83059BC9800F69B47 /* CodeSignKit */; };
+ 		A8F5E9AF30422E3600DBD7E1 /* SideSign in Frameworks */ = {isa = PBXBuildFile; productRef = A8F5E9AE30422E3600DBD7E1 /* SideSign */; };
++		AA11BB223344556677889901 /* AppleAuth in Frameworks */ = {isa = PBXBuildFile; productRef = AA11BB223344556677889902 /* AppleAuth */; };
+ 		BF989177250AABF4002ACF50 /* AltWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BF989167250AABF3002ACF50 /* AltWidgetExtension.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+ /* End PBXBuildFile section */
+ 
+@@ -250,6 +251,7 @@
+ 			buildActionMask = 2147483647;
+ 			files = (
+ 				A8F5E9AF30422E3600DBD7E1 /* SideSign in Frameworks */,
++				AA11BB223344556677889901 /* AppleAuth in Frameworks */,
+ 				A8C37029302DA7F30010213A /* MarkdownKit in Frameworks */,
+ 				A8C3702C302DA80D0010213A /* KeychainAccess in Frameworks */,
+ 				A8C3702F302DA82A0010213A /* Nuke in Frameworks */,
+@@ -376,6 +378,7 @@
+ 				A8C37038302DA8D90010213A /* SemanticVersion */,
+ 				A87939D2303A89CA004D9227 /* Minimuxer */,
+ 				A8F5E9AE30422E3600DBD7E1 /* SideSign */,
++				AA11BB223344556677889902 /* AppleAuth */,
+ 			);
+ 			productName = AltStore;
+ 			productReference = BFD2476A2284B9A500981D42 /* SideStore.app */;
+@@ -431,6 +434,7 @@
+ 				A8C37037302DA8D90010213A /* XCRemoteSwiftPackageReference "SemanticVersion" */,
+ 				A87939D1303A89C9004D9227 /* XCLocalSwiftPackageReference "Dependencies/minimuxer" */,
+ 				A8E8DEA43059BC8800F69B47 /* XCRemoteSwiftPackageReference "CodeSignKit" */,
++				AA11BB223344556677889903 /* XCLocalSwiftPackageReference "Dependencies/AppleAuth" */,
+ 			);
+ 			productRefGroup = BFD2476B2284B9A500981D42 /* Products */;
+ 			projectDirPath = "";
+@@ -958,6 +962,10 @@
+ 			isa = XCLocalSwiftPackageReference;
+ 			relativePath = Dependencies/SideSign;
+ 		};
++		AA11BB223344556677889903 /* XCLocalSwiftPackageReference "Dependencies/AppleAuth" */ = {
++			isa = XCLocalSwiftPackageReference;
++			relativePath = Dependencies/AppleAuth;
++		};
+ /* End XCLocalSwiftPackageReference section */
+ 
+ /* Begin XCRemoteSwiftPackageReference section */
+@@ -1056,6 +1064,11 @@
+ 			package = A8C37021302DA7A70010213A /* XCLocalSwiftPackageReference "Dependencies/SideSign" */;
+ 			productName = SideSign;
+ 		};
++		AA11BB223344556677889902 /* AppleAuth */ = {
++			isa = XCSwiftPackageProductDependency;
++			package = AA11BB223344556677889903 /* XCLocalSwiftPackageReference "Dependencies/AppleAuth" */;
++			productName = AppleAuth;
++		};
+ /* End XCSwiftPackageProductDependency section */
+ 	};
+ 	rootObject = BFD247622284B9A500981D42 /* Project object */;
+diff --git a/SideStore/Core/Anisette/AnisetteProvider.swift b/SideStore/Core/Anisette/AnisetteProvider.swift
+--- a/SideStore/Core/Anisette/AnisetteProvider.swift
++++ b/SideStore/Core/Anisette/AnisetteProvider.swift
+@@ -11,6 +11,12 @@
+ 
+ enum AnisetteProvider {
+     static func fetch(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
++        do {
++            debugLog("[AnisetteProvider] Fetching anisette via apple-auth Mac identity...")
++            return try await AppleAuthAnisetteManager.shared.fetchAnisetteData()
++        } catch {
++            debugLog("[AnisetteProvider] apple-auth failed, falling back: \(error)")
++        }
+         if UserDefaults.standard.useOnDeviceAnisette {
+             debugLog("[AnisetteProvider] Fetching anisette via On-Device Anisette (ODA)...")
+             return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
+diff --git a/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift b/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift
+--- /dev/null
++++ b/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift
+@@ -0,0 +1,43 @@
++import Foundation
++import AppleAuth
++import SideSign
++
++actor AppleAuthAnisetteManager {
++    static let shared = AppleAuthAnisetteManager()
++    private var device: Device?
++
++    private func makeDevice() throws -> Device {
++        if let device { return device }
++        let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
++        let dir = base.appendingPathComponent("SideStore/apple-auth-mac", isDirectory: true)
++        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
++        let created = try Device(directory: dir, platform: .mac, model: "MacBookPro18,3", macOSVersion: "26.6", macOSBuild: "25F84")
++        device = created
++        return created
++    }
++
++    func fetchAnisetteData() async throws -> ALTAnisetteData {
++        let headers = try await makeDevice().headers()
++        func value(_ key: String) -> String? {
++            headers.first { $0.key.caseInsensitiveCompare(key) == .orderedSame }?.value
++        }
++        guard let otp = value("X-Apple-I-MD"),
++              let machineID = value("X-Apple-I-MD-M"),
++              let localUserID = value("X-Apple-I-MD-LU"),
++              let routingInfo = value("X-Apple-I-MD-RINFO"),
++              let deviceID = value("X-Mme-Device-Id") else {
++            throw NSError(domain: "AppleAuthAnisette", code: 1, userInfo: [NSLocalizedDescriptionKey: "Thiếu tiêu đề anisette từ apple-auth"])
++        }
++        return ALTAnisetteData(machineID: machineID,
++                               oneTimePassword: otp,
++                               localUserID: localUserID,
++                               routingInfo: routingInfo,
++                               deviceID: deviceID,
++                               serialNumber: value("X-Apple-I-SRL-NO") ?? "0",
++                               clientInfo: value("X-MMe-Client-Info") ?? "<MacBookPro18,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>",
++                               userAgent: value("User-Agent") ?? "akd/1.0 CFNetwork/1494.0.7 Darwin/23.4.0",
++                               clientTime: value("X-Apple-I-Client-Time") ?? ISO8601DateFormatter().string(from: Date()),
++                               locale: value("X-Apple-Locale") ?? "en_US",
++                               timeZone: value("X-Apple-I-TimeZone") ?? "UTC")
++    }
++}
