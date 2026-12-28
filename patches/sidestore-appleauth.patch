@@ -76,7 +76,7 @@ index bd628606..6cb9250f 100644
              return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
 diff --git a/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift b/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift
 new file mode 100644
-index 00000000..17c6ea4f
+index 00000000..df15ea98
 --- /dev/null
 +++ b/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift
 @@ -0,0 +1,43 @@
@@ -86,14 +86,14 @@ index 00000000..17c6ea4f
 +
 +actor AppleAuthAnisetteManager {
 +    static let shared = AppleAuthAnisetteManager()
-+    private var device: Device?
++    private var device: AppleAuth.Device?
 +
-+    private func makeDevice() throws -> Device {
++    private func makeDevice() throws -> AppleAuth.Device {
 +        if let device { return device }
 +        let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
 +        let dir = base.appendingPathComponent("SideStore/apple-auth-mac", isDirectory: true)
 +        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-+        let created = try Device(directory: dir, platform: .mac, model: "MacBookPro18,3", macOSVersion: "26.6", macOSBuild: "25F84")
++        let created = try AppleAuth.Device(directory: dir, platform: .mac, model: "MacBookPro18,3", macOSVersion: "26.6", macOSBuild: "25F84")
 +        device = created
 +        return created
 +    }
