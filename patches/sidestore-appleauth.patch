@@ -1,4 +1,5 @@
 diff --git a/AltStore.xcodeproj/project.pbxproj b/AltStore.xcodeproj/project.pbxproj
+index a511c447..97a81497 100644
 --- a/AltStore.xcodeproj/project.pbxproj
 +++ b/AltStore.xcodeproj/project.pbxproj
 @@ -17,6 +17,7 @@
@@ -57,9 +58,10 @@ diff --git a/AltStore.xcodeproj/project.pbxproj b/AltStore.xcodeproj/project.pbx
  	};
  	rootObject = BFD247622284B9A500981D42 /* Project object */;
 diff --git a/SideStore/Core/Anisette/AnisetteProvider.swift b/SideStore/Core/Anisette/AnisetteProvider.swift
+index bd628606..6cb9250f 100644
 --- a/SideStore/Core/Anisette/AnisetteProvider.swift
 +++ b/SideStore/Core/Anisette/AnisetteProvider.swift
-@@ -11,6 +11,12 @@
+@@ -11,6 +11,12 @@ import SideSign
  
  enum AnisetteProvider {
      static func fetch(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
@@ -73,6 +75,8 @@ diff --git a/SideStore/Core/Anisette/AnisetteProvider.swift b/SideStore/Core/Ani
              debugLog("[AnisetteProvider] Fetching anisette via On-Device Anisette (ODA)...")
              return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
 diff --git a/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift b/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift
+new file mode 100644
+index 00000000..17c6ea4f
 --- /dev/null
 +++ b/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift
 @@ -0,0 +1,43 @@
