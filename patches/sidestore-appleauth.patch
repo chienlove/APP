@@ -79,7 +79,7 @@ new file mode 100644
 index 00000000..df15ea98
 --- /dev/null
 +++ b/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,55 @@
 +import Foundation
 +import AppleAuth
 +import SideSign
@@ -87,6 +87,11 @@ index 00000000..df15ea98
 +actor AppleAuthAnisetteManager {
 +    static let shared = AppleAuthAnisetteManager()
 +    private var device: AppleAuth.Device?
++    private var disabled = false
++
++    func disable() {
++        disabled = true
++    }
 +
 +    private func makeDevice() throws -> AppleAuth.Device {
 +        if let device { return device }
@@ -99,6 +104,9 @@ index 00000000..df15ea98
 +    }
 +
 +    func fetchAnisetteData() async throws -> ALTAnisetteData {
++        guard !disabled else {
++            throw NSError(domain: "AppleAuthAnisette", code: 2, userInfo: [NSLocalizedDescriptionKey: "apple-auth đã tắt trong phiên này sau lỗi 503"])
++        }
 +        let headers = try await makeDevice().headers()
 +        func value(_ key: String) -> String? {
 +            headers.first { $0.key.caseInsensitiveCompare(key) == .orderedSame }?.value
@@ -110,16 +118,35 @@ index 00000000..df15ea98
 +              let deviceID = value("X-Mme-Device-Id") else {
 +            throw NSError(domain: "AppleAuthAnisette", code: 1, userInfo: [NSLocalizedDescriptionKey: "Thiếu tiêu đề anisette từ apple-auth"])
 +        }
++        // apple-auth khai "<macOS;...>", Apple trả 503 cho dạng này ở GrandSlam;
++        // bản direct9 chạy được dùng "<Mac OS X;...>" như AnisetteConfigManager viết lại.
++        let rawClientInfo = value("X-MMe-Client-Info") ?? "<MacBookPro18,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>"
++        let clientInfo = rawClientInfo.replacingOccurrences(of: "<macOS;", with: "<Mac OS X;")
 +        return ALTAnisetteData(machineID: machineID,
 +                               oneTimePassword: otp,
 +                               localUserID: localUserID,
 +                               routingInfo: routingInfo,
 +                               deviceID: deviceID,
-+                               serialNumber: value("X-Apple-I-SRL-NO") ?? "0",
-+                               clientInfo: value("X-MMe-Client-Info") ?? "<MacBookPro18,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>",
++                               serialNumber: value("X-Apple-I-SRL-NO") ?? "C02000000000",
++                               clientInfo: clientInfo,
 +                               userAgent: value("User-Agent") ?? "akd/1.0 CFNetwork/1494.0.7 Darwin/23.4.0",
 +                               clientTime: value("X-Apple-I-Client-Time") ?? ISO8601DateFormatter().string(from: Date()),
 +                               locale: value("X-Apple-Locale") ?? "en_US",
 +                               timeZone: value("X-Apple-I-TimeZone") ?? "UTC")
 +    }
 +}
+diff --git a/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swift b/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swift
+--- a/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swift
++++ b/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swift
+@@ -172,4 +172,11 @@
+             } catch {
+                 let description = "\(error) \(error.localizedDescription)"
++                // Apple trả 503 sau khi lấy anisette apple-auth thành công thì
++                // tắt apple-auth trong phiên và thử lại bằng máy chủ từ xa.
++                if description.contains("503"), attempt < 3, !self.isCancelled {
++                    debugLog("[SignInOperation] Sign-in 503, disabling apple-auth and retrying with remote anisette")
++                    await AppleAuthAnisetteManager.shared.disable()
++                    continue
++                }
+                 let isEnvironmentMismatch = description.contains("-29004")
+                     || description.localizedCaseInsensitiveContains("environment mismatch")
