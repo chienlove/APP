@@ -61,19 +61,36 @@ diff --git a/SideStore/Core/Anisette/AnisetteProvider.swift b/SideStore/Core/Ani
 index bd628606..6cb9250f 100644
 --- a/SideStore/Core/Anisette/AnisetteProvider.swift
 +++ b/SideStore/Core/Anisette/AnisetteProvider.swift
-@@ -11,6 +11,12 @@ import SideSign
- 
+@@ -11,10 +11,27 @@ import SideSign
  enum AnisetteProvider {
++    static func recordLastSource(_ source: String) {
++        UserDefaults.standard.set(source, forKey: "lastAnisetteSource")
++        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "lastAnisetteDate")
++    }
++
      static func fetch(handler: AnisetteServerHandler? = nil) async throws -> ALTAnisetteData {
 +        do {
 +            debugLog("[AnisetteProvider] Fetching anisette via apple-auth Mac identity...")
-+            return try await AppleAuthAnisetteManager.shared.fetchAnisetteData()
++            let data = try await AppleAuthAnisetteManager.shared.fetchAnisetteData()
++            recordLastSource("device")
++            return data
 +        } catch {
 +            debugLog("[AnisetteProvider] apple-auth failed, falling back: \(error)")
 +        }
          if UserDefaults.standard.useOnDeviceAnisette {
              debugLog("[AnisetteProvider] Fetching anisette via On-Device Anisette (ODA)...")
-             return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
+-            return try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
++            let data = try await OnDeviceAnisetteManager.shared.fetchAnisetteData()
++            recordLastSource("device")
++            return data
+         } else {
+             debugLog("[AnisetteProvider] Fetching anisette via remote server...")
+-            return try await fetchRemote(handler: handler)
++            let data = try await fetchRemote(handler: handler)
++            recordLastSource("remote")
++            return data
+         }
+     }
 diff --git a/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift b/SideStore/Core/Anisette/AppleAuthAnisetteManager.swift
 new file mode 100644
 index 00000000..df15ea98
@@ -150,3 +167,60 @@ diff --git a/SideStore/Core/Operations/StandaloneOperations/SignInOperation.swif
 +                }
                  let isEnvironmentMismatch = description.contains("-29004")
                      || description.localizedCaseInsensitiveContains("environment mismatch")
+
+diff --git a/AltStore/Settings/AnisetteServerList.swift b/AltStore/Settings/AnisetteServerList.swift
+--- a/AltStore/Settings/AnisetteServerList.swift
++++ b/AltStore/Settings/AnisetteServerList.swift
+@@ -237,5 +237,7 @@ struct AnisetteServersView: View {
+     @Environment(\.presentationMode) var presentationMode
+     @StateObject private var viewModel = AnisetteViewModel()
++    @AppStorage("lastAnisetteSource") private var lastAnisetteSource: String = ""
++    @AppStorage("lastAnisetteDate") private var lastAnisetteDate: Double = 0
+     @State private var selectedServerURL: String = ""
+     @State private var showingFileImporter = false
+     @State private var showingShareSheet = false
+@@ -263,7 +265,44 @@ struct AnisetteServersView: View {
+         self.onResetAdiPb = onResetAdiPb
+     }
+ 
++    private var lastAnisetteSourceText: String {
++        switch lastAnisetteSource {
++        case "device": return L("Trên thiết bị")
++        case "remote": return L("Máy chủ dự phòng")
++        default: return L("Chưa có dữ liệu")
++        }
++    }
++
++    private var lastAnisetteDateText: String {
++        guard lastAnisetteDate > 0 else { return "" }
++        let formatter = DateFormatter()
++        formatter.dateStyle = .short
++        formatter.timeStyle = .short
++        return formatter.string(from: Date(timeIntervalSince1970: lastAnisetteDate))
++    }
++
+     var body: some View {
+         List {
++            Section {
++                HStack {
++                    Text(L("Anisette gần nhất"))
++                        .foregroundColor(.primary)
++                    Spacer()
++                    VStack(alignment: .trailing, spacing: 2) {
++                        Text(lastAnisetteSourceText)
++                            .foregroundColor(.secondary)
++                        if lastAnisetteDate > 0 {
++                            Text(lastAnisetteDateText)
++                                .font(.caption)
++                                .foregroundColor(.secondary)
++                        }
++                    }
++                }
++            } header: {
++                Text(L("Nguồn anisette"))
++            } footer: {
++                Text(L("Cho biết lượt đăng nhập hoặc gia hạn gần nhất dùng anisette trên thiết bị hay máy chủ dự phòng. Chưa có dữ liệu thì đăng nhập hoặc gia hạn một lần rồi mở lại màn hình này."))
++            }
++
+             // Section 1: Server Selection
+             Section {
