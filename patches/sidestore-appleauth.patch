@@ -224,3 +224,79 @@ diff --git a/AltStore/Settings/AnisetteServerList.swift b/AltStore/Settings/Anis
 +
              // Section 1: Server Selection
              Section {
+
+diff --git a/AltStore/Settings/SettingsViewController.swift b/AltStore/Settings/SettingsViewController.swift
+--- a/AltStore/Settings/SettingsViewController.swift
++++ b/AltStore/Settings/SettingsViewController.swift
+@@ -297,4 +297,5 @@
+         // show nav bar if not shown already
+         self.navigationController?.setNavigationBarHidden(false, animated: animated)
++        self.navigationController?.navigationBar.tintColor = .white
+         
+         self.update()
+@@ -316,5 +316,10 @@
+                 let appearance = UINavigationBarAppearance()
+                 appearance.configureWithDefaultBackground()
+-                appearance.titleTextAttributes = [.foregroundColor: UIColor.white]
+-                appearance.largeTitleTextAttributes = [.foregroundColor: UIColor.white]
++                appearance.titleTextAttributes = [.foregroundColor: UIColor.label]
++                appearance.largeTitleTextAttributes = [.foregroundColor: UIColor.label]
++                let buttonAppearance = UIBarButtonItemAppearance(style: .plain)
++                buttonAppearance.normal.titleTextAttributes = [.foregroundColor: UIColor.label]
++                appearance.buttonAppearance = buttonAppearance
++                appearance.backButtonAppearance = buttonAppearance
++                self.navigationController?.navigationBar.tintColor = .label
+                 controller.navigationItem.largeTitleDisplayMode = .always
+@@ -1174,8 +1174,9 @@
+                 #if !os(tvOS)
+                 let appearance = UINavigationBarAppearance()
+                 appearance.configureWithDefaultBackground()
+                 vc.navigationItem.scrollEdgeAppearance = appearance
+                 vc.navigationItem.standardAppearance = appearance
+                 #endif
+                 
++                navigationController?.navigationBar.tintColor = .label
+                 navigationController?.pushViewController(vc, animated: true)
+@@ -1202,3 +1202,4 @@
+                 let vc = makeExplorerVC()
+                 verboseLog("[SettingsVC] Pushing root StorageExplorerView controller onto navigationController")
++                navigationController?.navigationBar.tintColor = .label
+                 navigationController?.pushViewController(vc, animated: true)
+@@ -1281,10 +1281,11 @@
+                 let jitConfigView = SideJITServerConfigView()
+                 let vc = UIHostingController(rootView: jitConfigView)
+                 #if !os(tvOS)
+                 let appearance = UINavigationBarAppearance()
+                 appearance.configureWithDefaultBackground()
+                 vc.navigationItem.scrollEdgeAppearance = appearance
+                 vc.navigationItem.standardAppearance = appearance
+                 #endif
++                self.navigationController?.navigationBar.tintColor = .label
+                 self.navigationController?.pushViewController(vc, animated: true)
+                 self.tableView.deselectRow(at: indexPath, animated: true)
+@@ -1293,10 +1293,11 @@
+                 let pairingView = PairingFileManagementView()
+                 let vc = UIHostingController(rootView: pairingView)
+                 #if !os(tvOS)
+                 let appearance = UINavigationBarAppearance()
+                 appearance.configureWithDefaultBackground()
+                 vc.navigationItem.scrollEdgeAppearance = appearance
+                 vc.navigationItem.standardAppearance = appearance
+                 #endif
++                self.navigationController?.navigationBar.tintColor = .label
+                 self.navigationController?.pushViewController(vc, animated: true)
+                 self.tableView.deselectRow(at: indexPath, animated: true)
+@@ -1318,12 +1318,13 @@
+                 let connectionConfigView = ConnectionConfigView()
+                 let vc = UIHostingController(rootView: connectionConfigView)
+ 
+                 #if !os(tvOS)
+                 let appearance = UINavigationBarAppearance()
+                 appearance.configureWithDefaultBackground()   // gives solid background
+                 vc.navigationItem.scrollEdgeAppearance = appearance
+                 vc.navigationItem.standardAppearance = appearance
+                 #endif
+ 
++                self.navigationController?.navigationBar.tintColor = .label
+                 navigationController?.pushViewController(vc, animated: true)
+ 
