@@ -64,7 +64,7 @@ all:
 	grep -Fq 'AppleAuthAnisetteManager.shared.fetchAnisetteData' upstream/SideStore/Core/Anisette/AnisetteProvider.swift; 	grep -Fq 'Dependencies/AppleAuth' upstream/AltStore.xcodeproj/project.pbxproj; 	echo "::notice::stage tools"; mkdir -p /tmp/tools; arch="$$(uname -m)"; case "$$arch" in arm64) asset=ldid_macosx_arm64;; x86_64) asset=ldid_macosx_x86_64;; *) echo "::error::unsupported arch $$arch"; exit 1;; esac; curl -fsSL "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/$$asset" -o /tmp/tools/ldid; chmod +x /tmp/tools/ldid; printf '#!/bin/sh\nexec cat\n' > /tmp/tools/xcbeautify; chmod +x /tmp/tools/xcbeautify; export PATH="/tmp/tools:$$PATH"; command -v ldid; command -v xcbeautify; ldid 2>&1 | head -1 || true; \
 	echo "::notice::stage build"; cd upstream; \
 	version="$$(python3 scripts/ci/workflow.py get-marketing-version)"; \
-	python3 scripts/ci/workflow.py set-marketing-version "$${version}-vi4.7-direct9-appleauth3"; \
+	python3 scripts/ci/workflow.py set-marketing-version "0.7.0-vi10"; \
 	status=0; { set -e; mkdir -p build/logs; echo "::notice::stage make-build"; NSUnbufferedIO=YES make -B build 2>&1 | tee build/logs/build.log | xcbeautify --renderer github-actions; echo "::notice::stage fakesign"; make fakesign | tee -a build/logs/build.log; echo "::notice::stage ipa"; make ipa | tee -a build/logs/build.log; } > /tmp/sidestore-build.log 2>&1 || status=$$?; cp /tmp/sidestore-build.log /tmp/app_build.log; tail -120 /tmp/sidestore-build.log; echo "::notice::build-status $$status"; test $$status -eq 0 || python3 -c "import pathlib; lines=[]; [lines.extend(pathlib.Path(p).read_text(errors='ignore').splitlines()) for p in ['/tmp/sidestore-build.log','build/logs/build.log'] if pathlib.Path(p).exists()]; hits=[x for x in lines if 'error:' in x.lower()][:20] or lines[-20:]; [print('::error::'+x.replace('%','%25').replace(chr(13),'%0D')[:500]) for x in hits]"; test $$status -eq 0; \
 	echo "::notice::stage post-check"; ls -lh; ls -lh *.ipa 2>/dev/null || echo "::error::no ipa in upstream root"; \
 	test -f SideStore.ipa; \
@@ -78,5 +78,5 @@ all:
 	case "$$bundle_id" in com.SideStore.SideStore*) ;; *) echo "Unexpected bundle ID" >&2; exit 1;; esac; \
 	shasum -a 256 APP.ipa; ls -lh APP.ipa; \
 	git config user.name "github-actions"; git config user.email "actions@github.com"; \
-	git checkout -B sidestore-appleauth-ipa; git add -f APP.ipa; git commit -m "SideStore vi4.7-direct9-appleauth3 test IPA"; git push -f origin sidestore-appleauth-ipa; \
+	git checkout -B sidestore-appleauth-ipa; git add -f APP.ipa; git commit -m "SideStore 0.7.0-vi10 test IPA"; git push -f origin sidestore-appleauth-ipa; \
 	echo "::notice::ipa-pushed-branch sidestore-appleauth-ipa"
